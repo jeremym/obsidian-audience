@@ -1,7 +1,12 @@
 # Audience (Obsidian plugin)
 
-Marks notes in an Obsidian vault as written for the human or for the AI, and shows each side in one tab.
-The property and its rules are defined in `docs/standard.md`. The full brief and build order are in `docs/brief.md`.
+Three jobs, in order of importance:
+
+1. **Show what Obsidian hides.** Folders holding scripts and other files Obsidian leaves out of its file list get a “!” badge. Click it to open a file or start an AI there.
+2. **Start an AI in the right place.** In the vault folder, in the linked project folder on disk, or in a new git worktree.
+3. **Say who each note is for.** One property, `audience`, sorts notes into For me, For AI and Unsorted.
+
+The property and its rules are in `docs/standard.md`. The brief and what is built are in `docs/brief.md`.
 
 ## Commands
 
@@ -9,7 +14,7 @@ Use **pnpm** only. Never npm or yarn: a stray `npm install` creates a conflictin
 
 - `pnpm dev`: rebuild `main.js` on every change
 - `pnpm build`: type-check, then make the production `main.js`
-- `pnpm test`: run the rule tests (Node's built-in test runner, no extra packages)
+- `pnpm test`: run the tests (Node's built-in test runner, no extra packages). Some run real shell scripts and `git worktree` in temporary folders.
 
 ## Git
 
@@ -21,11 +26,23 @@ Use **pnpm** only. Never npm or yarn: a stray `npm install` creates a conflictin
 
 ## Layout
 
-- `src/audience.ts`: the rules for who a file is for. No Obsidian imports, so it is testable on its own. Change the tests with it.
-- `src/main.ts`: plugin entry: commands, right-click menu items, settings load and save.
+Files with no Obsidian imports are the logic, and each has tests in `test/`. Change the tests with them.
+
+- `src/audience.ts`: who a note is for.
+- `src/files.ts`: what kind a file is, and whether it gets flagged.
+- `src/config.ts`: the settings, their defaults, cleaning of anything read from disk, approval signatures, and the text of the config note.
+- `src/launch-core.ts`: shell quoting and the script a terminal runs.
+
+The rest talks to Obsidian:
+
+- `src/main.ts`: plugin entry: commands, menus, settings load and save, approvals.
+- `src/scanner.ts`: walks the vault on disk to find flagged files and folder markers.
+- `src/explorer.ts`: the “!” badges in Obsidian's file list.
 - `src/view.ts`: the Audience tab.
-- `src/settings.ts`: the settings screen.
-- `src/labels.ts`: the wording shown to the user.
+- `src/fileview.ts`: the read-only preview of a text file.
+- `src/launcher.ts`: opens a terminal and runs a command; links vault folders to project folders. Desktop only.
+- `src/confignote.ts`: keeps the config note and the settings in step.
+- `src/settings.ts`, `src/modals.ts`, `src/ui.ts`, `src/labels.ts`: the settings screen, dialogs, shared buttons, wording.
 - `styles.css`: uses Obsidian's own CSS variables so it follows the user's theme.
 
 ## Conventions
@@ -33,7 +50,11 @@ Use **pnpm** only. Never npm or yarn: a stray `npm install` creates a conflictin
 - Accessibility first. Use text labels on buttons (not icon-only), large click targets, and Obsidian's theme variables.
 - Stored values are always `human`, `ai`, `both`. The interface says "For me", "For AI", "Both".
 - The plugin must work fully offline. No API keys, no network calls.
-- Do not lock the plugin to any one notes format (such as OKF). Format-specific features are optional add-ons.
+- Do not lock the plugin to any one notes format (such as OKF). Folder markers are user-defined and optional.
+- **Approval rule.** Anything that decides what is run, or where, has a signature in `src/config.ts`. A change made in the
+  settings screen approves what that change added. A change read from the config note approves nothing. Never add a path
+  that approves on the user's behalf, and never store approvals in the vault's notes.
+- Node and Electron are only loaded inside functions in `src/launcher.ts`, never at start-up, so the plugin still loads on mobile.
 
 ## Vault
 

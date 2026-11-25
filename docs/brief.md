@@ -22,20 +22,31 @@ and there is no easy way to start an agent in the right place from inside the va
    because agents can write to the vault.
 5. **Optional detectors.** Badges for folders that hold an OKF bundle, scripts, or a database.
 
-## Build order
+## What is built (0.2.0)
 
-1. Plugin core: the property rules, the tab, one-click sorting. **Done in 0.1.0.**
-2. Tell Claude and Codex to set `audience` on every note they write. **Done:** added to both tools' Obsidian skills.
-3. Launchers: project mapping, the three actions, custom commands.
-4. Config note: the prompt-style note, a "walk me through my setup" action, the approval guard.
-5. Optional detectors, with file-tree badges last (Obsidian has no official way to decorate the file tree).
+1. **“!” badges** on folders in Obsidian's file list that hold scripts or other files Obsidian leaves out, with a menu to open a file or start an AI. A count in the status bar.
+2. **The Audience tab**: Scripts & files, For me, For AI, Unsorted.
+3. **File preview**: text files such as scripts open read-only inside Obsidian. Everything else opens in its own app.
+4. **Launchers**: vault folder, linked project folder, or a new worktree. Custom commands with help text.
+5. **Config note**: every setting in one note written as a prompt, kept in step with the settings screen, with a “walk me through my setup” action.
+6. **Approval guard**: a command, project link or terminal setting changed outside the settings screen does not run until approved in Obsidian.
+7. **Folder markers**: user-defined labels for folders containing given files. OKF is one example, not a requirement.
+
+## Not built yet
+
+- Windows support for launchers.
+- A terminal inside Obsidian (other plugins do this).
+- Editing a script inside Obsidian (the preview is read-only by design).
 
 ## Decisions so far
 
 - Property name is `audience`, not `for`.
 - Project folder mapping will live in the config note, not scattered across folders.
 - The first launcher version opens the normal terminal app, not a terminal inside Obsidian.
-- Desktop and mobile for the core. Launchers will be desktop only.
+- Desktop and mobile for the core. Launchers are desktop only (macOS tested, Linux untested, Windows not supported).
+- The “!” badge is the main way in. It is added to Obsidian's file list directly because Obsidian has no official way to do it, so it may need fixing after an Obsidian update. The tab does not depend on it.
+- A file is flagged when Obsidian cannot show it, or when its kind is one the user chose to flag (documents such as PDFs by default).
+- Approvals live in the plugin's own data file, never in the vault's notes.
 
 ## Prior art checked (November 2026)
 

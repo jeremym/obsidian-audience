@@ -1,27 +1,36 @@
-import { ItemView, Keymap, type TFile, type WorkspaceLeaf } from "obsidian";
-import { AUDIENCES, type Audience, type Resolution } from "./audience";
+import { ItemView, Keymap, Platform, type TFile, type WorkspaceLeaf } from "obsidian";
+import { AUDIENCES, type Resolution } from "./audience.ts";
+import { KIND_LABEL, describeKinds, formatSize, type ExtraFile, type Kind } from "./files.ts";
 import { AUDIENCE_LABEL } from "./labels";
+import { fileManagerLabel } from "./launcher";
 import type AudiencePlugin from "./main";
+import { renderLaunchButtons, timeAgo } from "./ui";
 
 export const VIEW_TYPE = "audience-view";
 
-type Tab = "human" | "ai" | "unsorted";
+type Tab = "files" | "human" | "ai" | "unsorted";
+type AudienceTab = Exclude<Tab, "files">;
 
-const TABS: readonly Tab[] = ["human", "ai", "unsorted"];
+const TABS: readonly Tab[] = ["files", "human", "ai", "unsorted"];
 
 const TAB_LABEL: Record<Tab, string> = {
+  files: "Scripts & files",
   human: "For me",
   ai: "For AI",
   unsorted: "Unsorted",
 };
 
 const TAB_HINT: Record<Tab, string> = {
+  files:
+    "Files in this vault that Obsidian leaves out of its file list, such as scripts, plus any kinds you chose to flag. " +
+    "Click a file to look at it, or start an AI in its folder.",
   human: "Notes written for you to read. Notes marked “both” appear here too.",
   ai: "Notes written for AI agents, such as playbooks, logs and memory. Notes marked “both” appear here too.",
-  unsorted: "Files nobody has marked yet. Mark one note at a time, or a whole folder at once.",
+  unsorted: "Notes nobody has marked yet. Mark one note at a time, or a whole folder at once.",
 };
 
 const TAB_EMPTY: Record<Tab, string> = {
+  files: "No scripts or other hidden files were found in this vault.",
   human: "Nothing is marked for you yet.",
   ai: "Nothing is marked for AI yet.",
   unsorted: "Everything in this vault is sorted.",
@@ -29,7 +38,7 @@ const TAB_EMPTY: Record<Tab, string> = {
 
 /** Groups open by default only when the whole tab is short enough to read at a glance. */
 const AUTO_EXPAND_LIMIT = 50;
-const ROOT = "/";
+const ROOT_LABEL = "Vault root";
 
 interface Entry {
   file: TFile;
@@ -37,9 +46,10 @@ interface Entry {
 }
 
 export class AudienceView extends ItemView {
-  private tab: Tab = "unsorted";
+  private tab: Tab = "files";
   /** Groups the user opened or closed by hand, keyed by tab and folder. */
   private readonly toggled = new Map<string, boolean>();
+  private scrollToFolder: string | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -62,6 +72,15 @@ export class AudienceView extends ItemView {
 
   async onOpen(): Promise<void> {
     this.render();
+    void this.plugin.rescan();
+  }
+
+  /** Switches to the files list with one folder, and everything under it, opened. */
+  focusFolder(folder: string): void {
+    this.tab = "files";
+    for (const file of this.plugin.scanner.filesUnder(folder)) this.toggled.set(`files:${file.folder}`, true);
+    this.scrollToFolder = folder;
+    this.render();
   }
 
   render(): void {
@@ -71,26 +90,37 @@ export class AudienceView extends ItemView {
     root.addClass("audience-view");
 
     const buckets = this.collect();
-    this.renderTabs(root, buckets);
+    const counts: Record<Tab, number> = {
+      files: this.plugin.scanner.files.length,
+      human: buckets.human.length,
+      ai: buckets.ai.length,
+      unsorted: buckets.unsorted.length,
+    };
+    this.renderTabs(root, counts);
     root.createEl("p", { cls: "audience-hint", text: TAB_HINT[this.tab] });
 
-    const entries = buckets[this.tab];
-    if (entries.length === 0) {
-      root.createEl("p", { cls: "audience-empty", text: TAB_EMPTY[this.tab] });
-      return;
-    }
+    if (this.tab === "files") this.renderFiles(root);
+    else this.renderAudience(root, buckets[this.tab]);
 
-    const list = root.createDiv({ cls: "audience-list" });
-    const openByDefault = entries.length <= AUTO_EXPAND_LIMIT;
-    for (const [folder, group] of groupByFolder(entries)) {
-      this.renderGroup(list, folder, group, openByDefault);
-    }
     root.scrollTop = scrollTop;
+    if (this.scrollToFolder !== null) {
+      const wanted = this.scrollToFolder;
+      this.scrollToFolder = null;
+      const groups = Array.from(root.querySelectorAll<HTMLElement>(".audience-group"));
+      const target = groups.find((group) => {
+        const folder = group.dataset.folder ?? "";
+        return wanted === "" || folder === wanted || folder.startsWith(`${wanted}/`);
+      });
+      target?.scrollIntoView({ block: "start" });
+    }
   }
 
-  private collect(): Record<Tab, Entry[]> {
-    const buckets: Record<Tab, Entry[]> = { human: [], ai: [], unsorted: [] };
+  private collect(): Record<AudienceTab, Entry[]> {
+    const buckets: Record<AudienceTab, Entry[]> = { human: [], ai: [], unsorted: [] };
+    // Flagged files have their own list, so they are left out of the three audience lists.
+    const flagged = new Set(this.plugin.scanner.files.map((file) => file.path));
     for (const file of this.app.vault.getFiles()) {
+      if (flagged.has(file.path)) continue;
       const entry: Entry = { file, resolution: this.plugin.resolve(file) };
       const { audience } = entry.resolution;
       if (audience === null) buckets.unsorted.push(entry);
@@ -100,7 +130,7 @@ export class AudienceView extends ItemView {
     return buckets;
   }
 
-  private renderTabs(root: HTMLElement, buckets: Record<Tab, Entry[]>): void {
+  private renderTabs(root: HTMLElement, counts: Record<Tab, number>): void {
     const tabs = root.createDiv({ cls: "audience-tabs", attr: { role: "tablist" } });
     for (const tab of TABS) {
       const active = tab === this.tab;
@@ -110,7 +140,7 @@ export class AudienceView extends ItemView {
       });
       button.toggleClass("is-active", active);
       button.createSpan({ text: TAB_LABEL[tab] });
-      button.createSpan({ cls: "audience-count", text: String(buckets[tab].length) });
+      button.createSpan({ cls: "audience-count", text: String(counts[tab]) });
       button.addEventListener("click", () => {
         this.tab = tab;
         this.contentEl.scrollTop = 0;
@@ -119,37 +149,101 @@ export class AudienceView extends ItemView {
     }
   }
 
-  private renderGroup(list: HTMLElement, folder: string, entries: Entry[], openByDefault: boolean): void {
-    const key = `${this.tab}:${folder}`;
-    const group = list.createEl("details", { cls: "audience-group" });
-    group.open = this.toggled.get(key) ?? openByDefault;
+  // --- Scripts & files ------------------------------------------------------
 
-    const summary = group.createEl("summary", { cls: "audience-group-summary" });
-    summary.createSpan({ cls: "audience-group-name", text: folder === ROOT ? "Vault root" : folder });
-    const newest = entries[0];
-    const changed = newest ? `, changed ${timeAgo(newest.file.stat.mtime)}` : "";
-    summary.createSpan({ cls: "audience-group-meta", text: `${entries.length}${changed}` });
-
-    const body = group.createDiv({ cls: "audience-group-body" });
-    let rendered = false;
-    const fill = (): void => {
-      if (rendered) return;
-      rendered = true;
-      if (folder !== ROOT) this.renderFolderActions(body, folder);
-      for (const entry of entries) this.renderRow(body, entry);
-    };
-    if (group.open) fill();
-
-    group.addEventListener("toggle", () => {
-      this.toggled.set(key, group.open);
-      if (group.open) fill();
+  private renderFiles(root: HTMLElement): void {
+    const { scanner } = this.plugin;
+    const toolbar = root.createDiv({ cls: "audience-toolbar" });
+    const rescan = toolbar.createEl("button", {
+      text: "Look again",
+      attr: { "aria-label": "Search the vault again for scripts and other hidden files" },
     });
+    rescan.addEventListener("click", () => void this.plugin.rescan());
+
+    if (scanner.files.length === 0) {
+      root.createEl("p", { cls: "audience-empty", text: TAB_EMPTY.files });
+      return;
+    }
+
+    const groups = new Map<string, ExtraFile[]>();
+    for (const file of scanner.files) {
+      const group = groups.get(file.folder);
+      if (group) group.push(file);
+      else groups.set(file.folder, [file]);
+    }
+    for (const group of groups.values()) group.sort((a, b) => b.mtime - a.mtime);
+    const ordered = [...groups.entries()].sort((a, b) => (b[1][0]?.mtime ?? 0) - (a[1][0]?.mtime ?? 0));
+
+    const list = root.createDiv({ cls: "audience-list" });
+    const openByDefault = scanner.files.length <= AUTO_EXPAND_LIMIT;
+    for (const [folder, files] of ordered) this.renderFileGroup(list, folder, files, openByDefault);
   }
 
-  private renderFolderActions(body: HTMLElement, folder: string): void {
+  private renderFileGroup(list: HTMLElement, folder: string, files: ExtraFile[], openByDefault: boolean): void {
+    const byKind: Partial<Record<Kind, number>> = {};
+    for (const file of files) byKind[file.kind] = (byKind[file.kind] ?? 0) + 1;
+
+    const { body } = this.createGroup(list, `files:${folder}`, folder, describeKinds(byKind), openByDefault, (el) => {
+      renderLaunchButtons(this.plugin, el, { folder });
+      for (const file of files) this.renderFileRow(el, file);
+    });
+    body.parentElement?.setAttribute("data-folder", folder);
+  }
+
+  private renderFileRow(body: HTMLElement, file: ExtraFile): void {
+    const row = body.createDiv({ cls: "audience-row" });
+    const main = row.createDiv({ cls: "audience-row-main" });
+    const name = main.createEl("a", { cls: "audience-row-name", text: file.name, href: "#" });
+    name.addEventListener("click", (event) => {
+      event.preventDefault();
+      void this.plugin.openExtra(file);
+    });
+
+    const meta = main.createDiv({ cls: "audience-row-meta" });
+    meta.createSpan({ cls: "audience-chip", text: KIND_LABEL[file.kind].one });
+    if (!file.openable) meta.createSpan({ cls: "audience-chip mod-hidden", text: "not shown by Obsidian" });
+    if (file.size > 0) meta.createSpan({ text: formatSize(file.size) });
+    const changed = timeAgo(file.mtime);
+    if (changed) meta.createSpan({ text: changed });
+
+    if (!Platform.isDesktopApp) return;
+    const actions = row.createDiv({ cls: "audience-row-actions" });
+    const open = actions.createEl("button", {
+      text: "Open in its app",
+      attr: { "aria-label": `Open ${file.name} in the app your computer normally uses for it` },
+    });
+    open.addEventListener("click", () => this.plugin.launcher.openInDefaultApp(file.path));
+    const reveal = actions.createEl("button", {
+      text: fileManagerLabel(),
+      attr: { "aria-label": `Show where ${file.name} is on disk` },
+    });
+    reveal.addEventListener("click", () => this.plugin.launcher.showInFileManager(file.path));
+  }
+
+  // --- For me / For AI / Unsorted -------------------------------------------
+
+  private renderAudience(root: HTMLElement, entries: Entry[]): void {
+    if (entries.length === 0) {
+      root.createEl("p", { cls: "audience-empty", text: TAB_EMPTY[this.tab] });
+      return;
+    }
+    const list = root.createDiv({ cls: "audience-list" });
+    const openByDefault = entries.length <= AUTO_EXPAND_LIMIT;
+    for (const [folder, group] of groupByFolder(entries)) {
+      const newest = group[0];
+      const changed = newest ? timeAgo(newest.file.stat.mtime) : "";
+      const meta = changed ? `${group.length}, changed ${changed}` : String(group.length);
+      this.createGroup(list, `${this.tab}:${folder}`, folder, meta, openByDefault, (body) => {
+        if (folder !== "") this.renderFolderMarks(body, folder);
+        for (const entry of group) this.renderNoteRow(body, entry);
+      });
+    }
+  }
+
+  private renderFolderMarks(body: HTMLElement, folder: string): void {
     const current = this.plugin.getFolderRule(folder);
-    const row = body.createDiv({ cls: "audience-folder-actions" });
-    row.createSpan({ cls: "audience-folder-label", text: "Whole folder:" });
+    const row = body.createDiv({ cls: "audience-actions" });
+    row.createSpan({ cls: "audience-actions-label", text: "Whole folder:" });
     for (const audience of AUDIENCES) {
       const active = current?.audience === audience;
       const button = row.createEl("button", {
@@ -166,7 +260,7 @@ export class AudienceView extends ItemView {
     }
   }
 
-  private renderRow(body: HTMLElement, entry: Entry): void {
+  private renderNoteRow(body: HTMLElement, entry: Entry): void {
     const { file, resolution } = entry;
     const isNote = file.extension === "md";
     const row = body.createDiv({ cls: "audience-row" });
@@ -183,7 +277,6 @@ export class AudienceView extends ItemView {
     for (const chip of chipsFor(resolution, isNote)) meta.createSpan({ cls: "audience-chip", text: chip });
 
     if (!isNote) return;
-
     const actions = row.createDiv({ cls: "audience-row-actions" });
     for (const audience of AUDIENCES) {
       const active = resolution.source === "property" && resolution.audience === audience;
@@ -200,24 +293,42 @@ export class AudienceView extends ItemView {
       button.addEventListener("click", () => void this.plugin.setAudience(file, active ? null : audience));
     }
   }
-}
 
-const RELATIVE = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-const UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
-  ["year", 365 * 24 * 60 * 60 * 1000],
-  ["month", 30 * 24 * 60 * 60 * 1000],
-  ["day", 24 * 60 * 60 * 1000],
-  ["hour", 60 * 60 * 1000],
-  ["minute", 60 * 1000],
-];
+  // --- Shared ---------------------------------------------------------------
 
-/** "2 hours ago", "yesterday", "3 months ago". */
-function timeAgo(timestamp: number): string {
-  const elapsed = Date.now() - timestamp;
-  for (const [unit, size] of UNITS) {
-    if (elapsed >= size) return RELATIVE.format(-Math.floor(elapsed / size), unit);
+  /** A collapsible folder section. Its rows are only built when it is first opened. */
+  private createGroup(
+    list: HTMLElement,
+    key: string,
+    folder: string,
+    meta: string,
+    openByDefault: boolean,
+    fill: (body: HTMLElement) => void,
+  ): { body: HTMLElement } {
+    const group = list.createEl("details", { cls: "audience-group" });
+    group.open = this.toggled.get(key) ?? openByDefault;
+
+    const summary = group.createEl("summary", { cls: "audience-group-summary" });
+    summary.createSpan({ cls: "audience-group-name", text: folder === "" ? ROOT_LABEL : folder });
+    summary.createSpan({ cls: "audience-group-meta", text: meta });
+    for (const label of this.plugin.scanner.markers.get(folder) ?? []) {
+      summary.createSpan({ cls: "audience-chip", text: label });
+    }
+
+    const body = group.createDiv({ cls: "audience-group-body" });
+    let filled = false;
+    const fillOnce = (): void => {
+      if (filled) return;
+      filled = true;
+      fill(body);
+    };
+    if (group.open) fillOnce();
+    group.addEventListener("toggle", () => {
+      this.toggled.set(key, group.open);
+      if (group.open) fillOnce();
+    });
+    return { body };
   }
-  return "just now";
 }
 
 function chipsFor(resolution: Resolution, isNote: boolean): string[] {
@@ -229,11 +340,12 @@ function chipsFor(resolution: Resolution, isNote: boolean): string[] {
   return chips;
 }
 
-/** Newest files first within a folder, and folders with the newest change first. */
+/** Newest files first within a folder, and folders with the newest change first. "" is the vault root. */
 function groupByFolder(entries: Entry[]): [string, Entry[]][] {
   const groups = new Map<string, Entry[]>();
   for (const entry of entries) {
-    const folder = entry.file.parent?.path ?? ROOT;
+    const parent = entry.file.parent;
+    const folder = !parent || parent.isRoot() ? "" : parent.path;
     const group = groups.get(folder);
     if (group) group.push(entry);
     else groups.set(folder, [entry]);

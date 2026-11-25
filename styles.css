@@ -88,7 +88,8 @@
   padding: 0 0 var(--size-4-3) var(--size-4-4);
 }
 
-.audience-folder-actions,
+.audience-actions,
+.audience-project,
 .audience-row-actions {
   display: flex;
   flex-wrap: wrap;
@@ -96,13 +97,20 @@
   gap: var(--size-4-1);
 }
 
-.audience-folder-actions {
+.audience-actions,
+.audience-project {
   padding: var(--size-4-1) 0 var(--size-4-2);
 }
 
-.audience-folder-label {
+.audience-actions-label {
   margin-right: var(--size-4-1);
   color: var(--text-muted);
+}
+
+.audience-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--size-4-2);
 }
 
 .audience-row {
@@ -135,4 +143,130 @@
   padding: 0 var(--size-4-2);
   border-radius: var(--radius-s);
   background-color: var(--background-modifier-hover);
+}
+
+.audience-chip.mod-hidden {
+  background-color: var(--color-orange);
+  color: #1a1a1a;
+  font-weight: var(--font-semibold);
+}
+
+/* The "!" on a folder in Obsidian's file list. Dark text on orange reads clearly in both themes. */
+.audience-badge {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-s);
+  background-color: var(--color-orange);
+  color: #1a1a1a;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-bold);
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.audience-badge:hover {
+  filter: brightness(1.15);
+}
+
+.audience-status {
+  color: var(--color-orange);
+  font-weight: var(--font-semibold);
+}
+
+/* File preview */
+.audience-file {
+  padding: var(--size-4-4);
+}
+
+.audience-file-title {
+  margin: 0;
+}
+
+.audience-file-path {
+  margin-bottom: var(--size-4-2);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.audience-file-body {
+  padding: var(--size-4-4);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background-color: var(--background-secondary);
+  font-size: var(--font-text-size);
+  overflow-x: auto;
+  user-select: text;
+}
+
+/* Approval dialog */
+.audience-details dt {
+  margin-top: var(--size-4-2);
+  color: var(--text-muted);
+}
+
+.audience-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.audience-error {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--text-error);
+}
+
+.audience-text-field .setting-item-control {
+  flex: 1 1 100%;
+}
+
+.audience-text-field input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 14em;
+}
+
+.audience-text-field {
+  flex-wrap: wrap;
+}
+
+/* Settings screen */
+.audience-settings .audience-list-row .setting-item-info {
+  display: none;
+}
+
+.audience-settings .audience-list-row .setting-item-control {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.audience-settings .audience-list-row input[type="text"] {
+  flex: 1 1 12em;
+}
+
+.audience-settings .audience-wide {
+  flex-wrap: wrap;
+}
+
+.audience-settings .audience-wide .setting-item-control {
+  flex: 1 1 100%;
+}
+
+.audience-settings .audience-wide input[type="text"],
+.audience-settings .audience-wide textarea {
+  width: 100%;
+  font-family: var(--font-monospace);
+}
+
+.audience-command {
+  margin: var(--size-4-3) 0;
+  padding: 0 var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.audience-settings .audience-pending {
+  padding: var(--size-4-2);
+  border: 1px solid var(--color-orange);
+  border-radius: var(--radius-m);
 }

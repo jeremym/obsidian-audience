@@ -1,7 +1,7 @@
 {
   "name": "audience-plugin",
-  "version": "0.1.0",
-  "description": "Obsidian plugin: mark notes as written for the human or for the AI, and see each side in one tab.",
+  "version": "0.2.0",
+  "description": "Obsidian plugin: see the scripts and files Obsidian hides, start an AI in the right folder, and mark notes as for the human or for the AI.",
   "private": true,
   "type": "module",
   "main": "main.js",

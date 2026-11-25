@@ -1,9 +1,9 @@
 {
   "id": "audience",
   "name": "Audience",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minAppVersion": "1.8.0",
-  "description": "Mark notes as written for the human or for the AI, and see each side of your vault in one tab.",
+  "description": "See the scripts and other files Obsidian hides, start an AI in the right folder, and mark notes as written for the human or for the AI.",
   "author": "Jeremy",
   "isDesktopOnly": false
 }
