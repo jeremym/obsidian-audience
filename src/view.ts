@@ -22,7 +22,7 @@ const TAB_LABEL: Record<Tab, string> = {
 
 const TAB_HINT: Record<Tab, string> = {
   files:
-    "Files in this vault that Obsidian leaves out of its file list, such as scripts, plus any kinds you chose to flag. " +
+    "Scripts, documents and other files that are not notes, including the ones Obsidian leaves out of its file list. " +
     "Click a file to look at it, or start an AI in its folder.",
   human: "Notes written for you to read. Notes marked “both” appear here too.",
   ai: "Notes written for AI agents, such as playbooks, logs and memory. Notes marked “both” appear here too.",
@@ -312,7 +312,9 @@ export class AudienceView extends ItemView {
     summary.createSpan({ cls: "audience-group-name", text: folder === "" ? ROOT_LABEL : folder });
     summary.createSpan({ cls: "audience-group-meta", text: meta });
     for (const label of this.plugin.scanner.markers.get(folder) ?? []) {
-      summary.createSpan({ cls: "audience-chip", text: label });
+      const chip = summary.createSpan({ cls: "audience-chip", text: label });
+      const help = this.plugin.settings.markers.find((marker) => marker.label === label)?.help;
+      if (help) chip.setAttribute("aria-label", help);
     }
 
     const body = group.createDiv({ cls: "audience-group-body" });

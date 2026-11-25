@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { kindState } from "../src/files.ts";
 import {
   allSignatures,
+  checkConfigPath,
   commandSignature,
+  defaultIgnore,
   defaultSettings,
   extractSettingsBlock,
   findProject,
@@ -20,7 +23,7 @@ test("sanitizeSettings keeps good values and drops bad entries", () => {
   const settings = sanitizeSettings({
     property: "  for  ",
     rules: [{ folder: "A", scope: "path", audience: "AI" }, { folder: "B", audience: "robot" }, "junk"],
-    alsoFlag: ["document", "document", "nonsense", "note"],
+    badgeColor: " Purple ",
     ignore: [" .git ", "", 7],
     markers: [{ label: "X", files: ["a.md", ""] }, { files: ["b.md"] }],
     projects: [{ folder: "/Strudel/", path: "~/code/strudel" }, { folder: "", path: "x" }],
@@ -30,9 +33,9 @@ test("sanitizeSettings keeps good values and drops bad entries", () => {
   });
   assert.equal(settings.property, "for");
   assert.deepEqual(settings.rules, [{ folder: "A", scope: "path", audience: "ai" }]);
-  assert.deepEqual(settings.alsoFlag, ["document"]);
+  assert.equal(settings.badgeColor, "purple");
   assert.deepEqual(settings.ignore, [".git"]);
-  assert.deepEqual(settings.markers, [{ label: "X", files: ["a.md"] }]);
+  assert.deepEqual(settings.markers, [{ label: "X", files: ["a.md"], help: "" }]);
   assert.deepEqual(settings.projects, [{ folder: "Strudel", path: "~/code/strudel" }]);
   assert.deepEqual(settings.commands, [{ name: "Go", run: "claude", where: "vault", help: "" }]);
   assert.equal(settings.terminal, "open -a iTerm {{script}}");
@@ -98,4 +101,72 @@ test("extractSettingsBlock ignores code blocks above the Settings heading", () =
   assert.equal(extractSettingsBlock(note), "right: true\n");
   assert.equal(extractSettingsBlock("# X\n\nno settings here\n"), null);
   assert.equal(extractSettingsBlock("# X\n\n## Settings\n\nno block\n"), null);
+});
+
+test("media is switched off by default, through the ignore list", () => {
+  const { ignore } = defaultSettings();
+  assert.equal(kindState("media", ignore).state, "off");
+  assert.equal(kindState("script", ignore).state, "on");
+  assert.equal(kindState("document", ignore).state, "on");
+  assert.ok(ignore.includes("node_modules"));
+});
+
+test("settings saved by version 0.2 keep media off when moved to the single ignore list", () => {
+  const old = sanitizeSettings({ alsoFlag: ["document"], ignore: [".git", "*.pyc"] });
+  assert.equal(kindState("media", old.ignore).state, "off");
+  assert.deepEqual(old.ignore.slice(0, 2), [".git", "*.pyc"]);
+  assert.equal("alsoFlag" in old, false);
+
+  const wantedMedia = sanitizeSettings({ alsoFlag: ["document", "media"], ignore: [".git"] });
+  assert.deepEqual(wantedMedia.ignore, [".git"]);
+
+  // Once there is no alsoFlag key, the ignore list is taken exactly as written.
+  assert.deepEqual(sanitizeSettings({ ignore: [".git"] }).ignore, [".git"]);
+  assert.deepEqual(sanitizeSettings({}).ignore, defaultIgnore());
+});
+
+test("a built-in marker saved without an explanation gets the built-in one", () => {
+  const settings = sanitizeSettings({
+    markers: [
+      { label: "OKF bundle", files: ["index.md", "log.md"] },
+      { label: "Mine", files: ["a.md"] },
+      { label: "Agent playbook", files: ["agent-playbook.md"], help: "" },
+    ],
+  });
+  assert.match(settings.markers[0]?.help ?? "", /Open Knowledge Format/);
+  assert.equal(settings.markers[1]?.help, "");
+  assert.equal(settings.markers[2]?.help, "");
+});
+
+test("a badge colour that is not understood falls back to the default", () => {
+  assert.equal(sanitizeSettings({ badgeColor: "sparkly" }).badgeColor, "orange");
+  assert.equal(sanitizeSettings({ badgeColor: "#3366FF" }).badgeColor, "#3366ff");
+  assert.equal(sanitizeSettings({}).badgeColor, "orange");
+});
+
+test("checkConfigPath tidies a typed path and adds .md", () => {
+  assert.deepEqual(checkConfigPath("  Settings/Audience config "), { path: "Settings/Audience config.md" });
+  assert.deepEqual(checkConfigPath("/Notes//Config.md"), { path: "Notes/Config.md" });
+  assert.deepEqual(checkConfigPath("Config.MD"), { path: "Config.md" });
+  assert.deepEqual(checkConfigPath("A\\B"), { path: "A/B.md" });
+});
+
+test("checkConfigPath refuses paths that cannot hold a note", () => {
+  for (const bad of ["", "   ", ".md", "Folder/", ".hidden/Config", "Folder/.config", ".obsidian/x", "What?", "a: b", "Folder / Note", "[x]"]) {
+    assert.ok("error" in checkConfigPath(bad), `expected “${bad}” to be refused`);
+  }
+  assert.ok("error" in checkConfigPath("config/Note", "config"));
+});
+
+test("the config note explains the kinds, the badge colour and the markers", () => {
+  const settings = defaultSettings();
+  settings.ignore.push("*.lock");
+  settings.badgeColor = "#3366ff";
+  const note = renderConfigNote(settings, "property: audience");
+  assert.match(note, /scripts, data files \(except \*\.lock\), databases, documents, archives/);
+  assert.match(note, /Switched off: media files\./);
+  assert.match(note, /Other ignored names: .*`node_modules`.*`\*\.lock`/);
+  assert.doesNotMatch(note, /Other ignored names: .*\*\.png/);
+  assert.match(note, /custom colour `#3366ff`/);
+  assert.match(note, /\*\*OKF bundle\*\*: .*Open Knowledge Format/);
 });

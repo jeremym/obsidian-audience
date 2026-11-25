@@ -22,7 +22,7 @@ and there is no easy way to start an agent in the right place from inside the va
    because agents can write to the vault.
 5. **Optional detectors.** Badges for folders that hold an OKF bundle, scripts, or a database.
 
-## What is built (0.2.0)
+## What is built (0.3.0)
 
 1. **“!” badges** on folders in Obsidian's file list that hold scripts or other files Obsidian leaves out, with a menu to open a file or start an AI. A count in the status bar.
 2. **The Audience tab**: Scripts & files, For me, For AI, Unsorted.
@@ -30,7 +30,8 @@ and there is no easy way to start an agent in the right place from inside the va
 4. **Launchers**: vault folder, linked project folder, or a new worktree. Custom commands with help text.
 5. **Config note**: every setting in one note written as a prompt, kept in step with the settings screen, with a “walk me through my setup” action.
 6. **Approval guard**: a command, project link or terminal setting changed outside the settings screen does not run until approved in Obsidian.
-7. **Folder markers**: user-defined labels for folders containing given files. OKF is one example, not a requirement.
+7. **Folder labels** (called `markers` in the settings): user-defined labels for folders containing given files, each with its own explanation. OKF is one example, not a requirement.
+8. **Settings screen written for someone new**: a “?” beside every setting opens a plain explanation, the badge colour can be chosen, the config note is moved through a dialog that says what will happen first, and terminal and worktree settings sit under Advanced.
 
 ## Not built yet
 
@@ -45,7 +46,7 @@ and there is no easy way to start an agent in the right place from inside the va
 - The first launcher version opens the normal terminal app, not a terminal inside Obsidian.
 - Desktop and mobile for the core. Launchers are desktop only (macOS tested, Linux untested, Windows not supported).
 - The “!” badge is the main way in. It is added to Obsidian's file list directly because Obsidian has no official way to do it, so it may need fixing after an Obsidian update. The tab does not depend on it.
-- A file is flagged when Obsidian cannot show it, or when its kind is one the user chose to flag (documents such as PDFs by default).
+- One list, `ignore`, decides what is not flagged. A kind of file (scripts, data, databases, documents, archives, media) is switched off by putting all of its extensions in that list, which is what the switches in the settings screen do. Media is off by default. Any other file Obsidian cannot show is flagged unless its name is ignored. This replaced a separate `alsoFlag` setting in 0.2, where the scripts switch did nothing.
 - Approvals live in the plugin's own data file, never in the vault's notes.
 
 ## Prior art checked (November 2026)

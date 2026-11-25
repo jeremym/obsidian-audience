@@ -1,4 +1,4 @@
-import { Modal, Setting, type App } from "obsidian";
+import { Modal, Setting, type App, type ButtonComponent } from "obsidian";
 
 interface Detail {
   label: string;
@@ -63,6 +63,11 @@ interface TextOptions {
   validate?: (value: string) => string | null;
   /** Adds a button that fills the field, for example from a folder picker. */
   browse?: { label: string; pick: () => Promise<string | null> };
+  /**
+   * Called on every keystroke. The message is shown under the field, so the user sees what
+   * will happen before agreeing. When blocked, the confirm button is switched off.
+   */
+  check?: (value: string) => { message: string; blocked: boolean };
   /** A choice shown above the text field. */
   choice?: { label: string; description: string; options: string[]; value: string };
 }
@@ -101,7 +106,18 @@ class TextModal extends Modal {
     }
 
     const error = createEl("p", { cls: "audience-error" });
+    const status = createEl("p", { cls: "audience-check" });
+    let confirmButton: ButtonComponent | null = null;
+    const recheck = (): boolean => {
+      if (!options.check) return true;
+      const { message, blocked } = options.check(value.trim());
+      status.setText(message);
+      status.toggleClass("mod-blocked", blocked);
+      confirmButton?.setDisabled(blocked);
+      return !blocked;
+    };
     const submit = (): void => {
+      if (!recheck()) return;
       const problem = options.validate?.(value.trim()) ?? null;
       if (problem) {
         error.setText(problem);
@@ -116,7 +132,11 @@ class TextModal extends Modal {
       input
         .setPlaceholder(options.placeholder ?? "")
         .setValue(value)
-        .onChange((next) => (value = next));
+        .onChange((next) => {
+          value = next;
+          error.setText("");
+          recheck();
+        });
       input.inputEl.addEventListener("keydown", (event) => {
         if (event.key === "Enter") submit();
       });
@@ -130,16 +150,21 @@ class TextModal extends Modal {
             if (picked) {
               value = picked;
               input.setValue(picked);
+              recheck();
             }
           }),
         );
       }
     });
 
+    if (options.check) this.contentEl.appendChild(status);
     this.contentEl.appendChild(error);
     new Setting(this.contentEl)
       .addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()))
-      .addButton((button) => button.setButtonText(options.confirmText).setCta().onClick(submit));
+      .addButton((button) => {
+        confirmButton = button.setButtonText(options.confirmText).setCta().onClick(submit);
+      });
+    recheck();
   }
 
   onClose(): void {

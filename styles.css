@@ -146,19 +146,19 @@
 }
 
 .audience-chip.mod-hidden {
-  background-color: var(--color-orange);
-  color: #1a1a1a;
+  background-color: var(--audience-flag-bg, var(--color-orange));
+  color: var(--audience-flag-fg, #1a1a1a);
   font-weight: var(--font-semibold);
 }
 
-/* The "!" on a folder in Obsidian's file list. Dark text on orange reads clearly in both themes. */
+/* The "!" on a folder in Obsidian's file list. The plugin sets both colours from the user's choice. */
 .audience-badge {
   flex-shrink: 0;
   margin-left: auto;
   padding: 0 var(--size-4-2);
   border-radius: var(--radius-s);
-  background-color: var(--color-orange);
-  color: #1a1a1a;
+  background-color: var(--audience-flag-bg, var(--color-orange));
+  color: var(--audience-flag-fg, #1a1a1a);
   font-size: var(--font-ui-small);
   font-weight: var(--font-bold);
   line-height: 1.5;
@@ -171,7 +171,7 @@
 }
 
 .audience-status {
-  color: var(--color-orange);
+  color: var(--audience-flag-text, var(--color-orange));
   font-weight: var(--font-semibold);
 }
 
@@ -252,17 +252,140 @@
   flex: 1 1 100%;
 }
 
+.audience-settings .audience-wide .setting-item-control {
+  flex-wrap: wrap;
+}
+
 .audience-settings .audience-wide input[type="text"],
 .audience-settings .audience-wide textarea {
+  flex: 1 1 100%;
   width: 100%;
   font-family: var(--font-monospace);
 }
 
-.audience-command {
+.audience-settings .audience-prose textarea {
+  font-family: var(--font-interface);
+}
+
+.audience-box {
   margin: var(--size-4-3) 0;
   padding: 0 var(--size-4-3);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
+}
+
+/* Shows which box or row an "Add" button just made. */
+.audience-settings .audience-just-added {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 1px var(--interactive-accent);
+}
+
+/* The "?" beside a setting's name. */
+.audience-help-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6em;
+  height: 1.6em;
+  margin-left: var(--size-4-2);
+  padding: 0;
+  border-radius: 50%;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-bold);
+  line-height: 1;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.audience-help-button.is-active {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+/* The explanation that opens under a setting. */
+.audience-help {
+  margin: 0 0 var(--size-4-3);
+  padding: var(--size-4-2) var(--size-4-4);
+  border-left: 3px solid var(--interactive-accent);
+  border-radius: var(--radius-s);
+  background-color: var(--background-secondary);
+  font-size: var(--font-ui-medium);
+  line-height: var(--line-height-normal);
+  user-select: text;
+}
+
+.audience-help p {
+  margin: var(--size-4-2) 0;
+}
+
+.audience-help-example {
+  margin: var(--size-4-2) 0;
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-s);
+  background-color: var(--background-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.audience-help-terms {
+  margin: var(--size-4-2) 0;
+}
+
+.audience-help-terms dt {
+  margin-top: var(--size-4-2);
+  font-weight: var(--font-semibold);
+}
+
+.audience-help-terms dd {
+  margin: 0 0 0 var(--size-4-4);
+}
+
+/* A sample badge beside the colour choice. */
+.audience-badge-preview {
+  margin-left: 0;
+  font-size: var(--font-ui-medium);
+  cursor: default;
+}
+
+.audience-badge-preview:hover {
+  filter: none;
+}
+
+.audience-example {
+  margin: 0 0 var(--size-4-3);
+  padding: 0 var(--size-4-3);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+
+/* Settings most people can leave alone. */
+.audience-advanced {
+  margin-top: var(--size-4-6);
+  padding: 0 var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.audience-advanced-summary {
+  padding: var(--size-4-3) 0;
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  cursor: pointer;
+}
+
+/* What will happen, shown under the field in a dialog before the user agrees. */
+.audience-check {
+  margin: var(--size-4-2) 0 0;
+  padding: var(--size-4-2) var(--size-4-3);
+  border-left: 3px solid var(--interactive-accent);
+  border-radius: var(--radius-s);
+  background-color: var(--background-secondary);
+}
+
+.audience-check.mod-blocked {
+  border-left-color: var(--text-error);
+  color: var(--text-error);
 }
 
 .audience-settings .audience-pending {

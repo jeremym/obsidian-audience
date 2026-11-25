@@ -29,7 +29,8 @@ Use **pnpm** only. Never npm or yarn: a stray `npm install` creates a conflictin
 Files with no Obsidian imports are the logic, and each has tests in `test/`. Change the tests with them.
 
 - `src/audience.ts`: who a note is for.
-- `src/files.ts`: what kind a file is, and whether it gets flagged.
+- `src/files.ts`: what kind a file is, whether it gets flagged, and how the kind switches edit the ignore list.
+- `src/color.ts`: the badge colour, and text that stays readable on it.
 - `src/config.ts`: the settings, their defaults, cleaning of anything read from disk, approval signatures, and the text of the config note.
 - `src/launch-core.ts`: shell quoting and the script a terminal runs.
 
@@ -43,6 +44,7 @@ The rest talks to Obsidian:
 - `src/launcher.ts`: opens a terminal and runs a command; links vault folders to project folders. Desktop only.
 - `src/confignote.ts`: keeps the config note and the settings in step.
 - `src/settings.ts`, `src/modals.ts`, `src/ui.ts`, `src/labels.ts`: the settings screen, dialogs, shared buttons, wording.
+- `src/help.ts`: the explanations behind the “?” buttons in the settings screen.
 - `styles.css`: uses Obsidian's own CSS variables so it follows the user's theme.
 
 ## Conventions
@@ -51,6 +53,13 @@ The rest talks to Obsidian:
 - Stored values are always `human`, `ai`, `both`. The interface says "For me", "For AI", "Both".
 - The plugin must work fully offline. No API keys, no network calls.
 - Do not lock the plugin to any one notes format (such as OKF). Folder markers are user-defined and optional.
+- **One ignore list.** `ignore` is the only setting that decides what is not flagged. A kind of file is off when all of
+  its extensions are in that list. The switches in the settings screen only add and remove those entries; do not add a
+  second setting for kinds.
+- **Every setting gets a “?”.** A new setting needs a topic in `src/help.ts`, in plain words, with any technical term
+  explained. Settings most people will not touch go under Advanced.
+- **Settings can be in another window.** Obsidian may show its settings, and any pane, in a separate window with its
+  own page. Do not assume `document` is the page an element is on: use `element.ownerDocument`.
 - **Approval rule.** Anything that decides what is run, or where, has a signature in `src/config.ts`. A change made in the
   settings screen approves what that change added. A change read from the config note approves nothing. Never add a path
   that approves on the user's behalf, and never store approvals in the vault's notes.

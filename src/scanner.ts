@@ -93,7 +93,7 @@ export class Scanner {
 
         const kind = kindOf(name);
         const openable = !hasDotSegment(path) && this.canShow(extensionOf(name));
-        if (!shouldFlag({ kind, openable }, settings.alsoFlag)) continue;
+        if (!shouldFlag({ kind, openable })) continue;
 
         const stat = await this.stat(path);
         files.push({ path, name, folder, kind, openable, size: stat.size, mtime: stat.mtime });

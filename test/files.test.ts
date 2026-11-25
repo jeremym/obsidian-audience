@@ -4,10 +4,15 @@ import {
   ancestorsOf,
   describeKinds,
   extensionOf,
+  formatIgnore,
   isIgnored,
   isTextLike,
   kindOf,
+  kindPatterns,
+  kindState,
   matchMarkers,
+  parseIgnore,
+  setKindFlagged,
   shouldFlag,
   summarise,
   type ExtraFile,
@@ -42,15 +47,16 @@ test("kindOf sorts files into kinds", () => {
 });
 
 test("anything Obsidian cannot show is flagged, even a note in a hidden folder", () => {
-  assert.equal(shouldFlag({ kind: "script", openable: false }, []), true);
-  assert.equal(shouldFlag({ kind: "other", openable: false }, []), true);
-  assert.equal(shouldFlag({ kind: "note", openable: false }, []), true);
+  assert.equal(shouldFlag({ kind: "script", openable: false }), true);
+  assert.equal(shouldFlag({ kind: "other", openable: false }), true);
+  assert.equal(shouldFlag({ kind: "note", openable: false }), true);
 });
 
 test("files Obsidian can show are flagged only for the kinds asked for", () => {
-  assert.equal(shouldFlag({ kind: "document", openable: true }, ["document"]), true);
-  assert.equal(shouldFlag({ kind: "media", openable: true }, ["document"]), false);
-  assert.equal(shouldFlag({ kind: "note", openable: true }, ["document"]), false);
+  assert.equal(shouldFlag({ kind: "document", openable: true }), true);
+  assert.equal(shouldFlag({ kind: "media", openable: true }), true);
+  assert.equal(shouldFlag({ kind: "note", openable: true }), false);
+  assert.equal(shouldFlag({ kind: "other", openable: true }), false);
 });
 
 test("isIgnored matches whole names and *.ext patterns, ignoring case", () => {
@@ -104,4 +110,43 @@ test("isTextLike covers scripts, data, plain text and names with no extension", 
   assert.equal(isTextLike("cv.pdf"), false);
   assert.equal(isTextLike("notes.sqlite"), false);
   assert.equal(isTextLike("Certificates.p12"), false);
+});
+
+test("switching a kind off adds its extensions to the ignore list, and on removes them", () => {
+  const start = ["node_modules", "*.pyc"];
+  const off = setKindFlagged(start, "database", false);
+  assert.deepEqual(off, ["node_modules", "*.pyc", ...kindPatterns("database")]);
+  assert.equal(kindState("database", off).state, "off");
+  assert.equal(isIgnored("notes.sqlite", off), true);
+
+  const on = setKindFlagged(off, "database", true);
+  assert.deepEqual(on, start);
+  assert.equal(kindState("database", on).state, "on");
+});
+
+test("switching a kind leaves entries the user typed alone, and does not repeat any", () => {
+  const typed = ["My Folder", "*.DB", "*.pyc"];
+  const off = setKindFlagged(typed, "database", false);
+  assert.equal(off.filter((entry) => entry.toLowerCase() === "*.db").length, 1);
+  assert.equal(kindState("database", off).state, "off");
+  assert.deepEqual(setKindFlagged(off, "database", true), ["My Folder", "*.pyc"]);
+});
+
+test("a kind is partly on when only some of its extensions are ignored", () => {
+  const state = kindState("data", ["*.lock", "*.JSON", "*.pyc"]);
+  assert.equal(state.state, "partial");
+  assert.deepEqual(state.ignored, ["*.json", "*.lock"]);
+  assert.equal(kindState("script", ["*.pyc"]).state, "on");
+});
+
+test("the ignore list is shown with a switched-off kind on one line, and reads back the same", () => {
+  const ignore = setKindFlagged(["node_modules", "*.lock"], "archive", false);
+  const text = formatIgnore(ignore);
+  assert.deepEqual(text.split("\n"), ["node_modules", "*.lock", kindPatterns("archive").join(", ")]);
+  assert.deepEqual(parseIgnore(text), ignore);
+});
+
+test("parseIgnore accepts lines and commas, and drops blanks and repeats", () => {
+  assert.deepEqual(parseIgnore(" .git \n\n*.zip, *.ZIP ,, My Folder\n.git"), [".git", "*.zip", "My Folder"]);
+  assert.deepEqual(parseIgnore(""), []);
 });

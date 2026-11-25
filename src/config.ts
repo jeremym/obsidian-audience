@@ -2,7 +2,16 @@
 // No Obsidian imports here, so this file can be tested on its own.
 
 import { AUDIENCES, type Audience, type FolderRule } from "./audience.ts";
-import { FLAGGABLE_KINDS, KIND_LABEL, type Kind, type Marker } from "./files.ts";
+import { DEFAULT_BADGE_COLOR, isHexColor, parseBadgeColor } from "./color.ts";
+import {
+  DEFAULT_OFF_KINDS,
+  FLAGGABLE_KINDS,
+  KIND_LABEL,
+  kindPatterns,
+  kindState,
+  setKindFlagged,
+  type Marker,
+} from "./files.ts";
 
 export type Where = "vault" | "project" | "worktree";
 
@@ -34,7 +43,12 @@ export interface ProjectLink {
 export interface AudienceSettings {
   property: string;
   rules: FolderRule[];
-  alsoFlag: Kind[];
+  /** Colour of the “!” badge: a preset name such as "orange", or "#rrggbb". */
+  badgeColor: string;
+  /**
+   * Names and "*.ext" patterns to skip. This one list decides what is not flagged:
+   * a kind of file is switched off by listing all of its extensions here.
+   */
   ignore: string[];
   markers: Marker[];
   projects: ProjectLink[];
@@ -48,16 +62,37 @@ export interface AudienceSettings {
 export const DEFAULT_PROPERTY = "audience";
 export const DEFAULT_CONFIG_PATH = "Audience config.md";
 
+/** Names skipped out of the box: version control, rubbish bins and folders of downloaded code. */
+const DEFAULT_IGNORED_NAMES = [".git", ".trash", ".DS_Store", "node_modules", "__pycache__", ".venv", "venv", "*.pyc"];
+
+export function defaultIgnore(): string[] {
+  return DEFAULT_OFF_KINDS.reduce<string[]>((list, kind) => setKindFlagged(list, kind, false), [...DEFAULT_IGNORED_NAMES]);
+}
+
+export function defaultMarkers(): Marker[] {
+  return [
+    {
+      label: "OKF bundle",
+      files: ["index.md", "log.md"],
+      help:
+        "This folder follows the Open Knowledge Format (OKF), a way of laying out notes so an AI can find its way " +
+        "around: index.md is a map of the folder and log.md records what changed.",
+    },
+    {
+      label: "Agent playbook",
+      files: ["agent-playbook.md"],
+      help: "This folder has an agent-playbook.md: a note that tells an AI how to work in this folder.",
+    },
+  ];
+}
+
 export function defaultSettings(): AudienceSettings {
   return {
     property: DEFAULT_PROPERTY,
     rules: [{ folder: "for-the-human", scope: "name", audience: "human" }],
-    alsoFlag: ["document"],
-    ignore: [".git", ".trash", ".DS_Store", "node_modules", "__pycache__", ".venv", "venv", "*.pyc"],
-    markers: [
-      { label: "OKF bundle", files: ["index.md", "log.md"] },
-      { label: "Agent playbook", files: ["agent-playbook.md"] },
-    ],
+    badgeColor: DEFAULT_BADGE_COLOR,
+    ignore: defaultIgnore(),
+    markers: defaultMarkers(),
     projects: [],
     projectsRoot: "",
     commands: [
@@ -118,7 +153,10 @@ function toMarker(item: unknown): Marker | null {
   if (!isRecord(item)) return null;
   const label = text(item.label).trim();
   const files = listOf(item.files, (file) => text(file).trim() || null);
-  return label ? { label, files } : null;
+  if (!label) return null;
+  // A marker saved before explanations existed gets the built-in one, if it is a built-in marker.
+  const builtIn = defaultMarkers().find((marker) => marker.label === label)?.help ?? "";
+  return { label, files, help: "help" in item ? text(item.help) : builtIn };
 }
 
 function toProject(item: unknown): ProjectLink | null {
@@ -134,9 +172,17 @@ function toCommand(item: unknown): LaunchCommand | null {
   return { name: text(item.name), run: text(item.run), where, help: text(item.help) };
 }
 
-function toKind(item: unknown): Kind | null {
-  const kind = text(item).trim().toLowerCase() as Kind;
-  return FLAGGABLE_KINDS.includes(kind) ? kind : null;
+function toIgnore(raw: Record<string, unknown>): string[] {
+  if (!("ignore" in raw)) return defaultIgnore();
+  let ignore = listOf(raw.ignore, (entry) => text(entry).trim() || null);
+  // Up to version 0.2 a separate "alsoFlag" list said which kinds to flag, and media was left out of it by default.
+  // Now a kind is off when its extensions are on this list, so carry that one choice across.
+  if (Array.isArray(raw.alsoFlag)) {
+    for (const kind of DEFAULT_OFF_KINDS) {
+      if (!raw.alsoFlag.includes(kind)) ignore = setKindFlagged(ignore, kind, false);
+    }
+  }
+  return ignore;
 }
 
 /**
@@ -151,8 +197,8 @@ export function sanitizeSettings(raw: unknown): AudienceSettings {
   return {
     property: text(raw.property).trim() || defaults.property,
     rules: has("rules") ? listOf(raw.rules, toRule) : defaults.rules,
-    alsoFlag: has("alsoFlag") ? [...new Set(listOf(raw.alsoFlag, toKind))] : defaults.alsoFlag,
-    ignore: has("ignore") ? listOf(raw.ignore, (entry) => text(entry).trim() || null) : defaults.ignore,
+    badgeColor: parseBadgeColor(raw.badgeColor),
+    ignore: toIgnore(raw),
     markers: has("markers") ? listOf(raw.markers, toMarker) : defaults.markers,
     projects: has("projects") ? listOf(raw.projects, toProject) : defaults.projects,
     projectsRoot: text(raw.projectsRoot).trim(),
@@ -171,6 +217,34 @@ export function findProject(folder: string, projects: readonly ProjectLink[]): P
     if (covers && (!best || link.folder.length > best.folder.length)) best = link;
   }
   return best;
+}
+
+/**
+ * Checks a path typed for the config note and tidies it.
+ * Returns the vault path to use, or a plain message saying what is wrong.
+ */
+export function checkConfigPath(input: string, configDir = ".obsidian"): { path: string } | { error: string } {
+  let path = input
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/\/+/g, "/")
+    .replace(/^\//, "");
+  if (path.toLowerCase().endsWith(".md")) path = path.slice(0, -3);
+  path = path.trimEnd();
+  if (!path) return { error: "Type a name for the note." };
+  if (path.endsWith("/")) return { error: "That is a folder. Add a name for the note after it." };
+
+  const segments = path.split("/");
+  if (segments.some((segment) => segment.trim() !== segment || segment === "")) {
+    return { error: "A folder or note name cannot start or end with a space." };
+  }
+  if (segments[0] === configDir || segments.some((segment) => segment.startsWith("."))) {
+    return { error: "Obsidian hides names that start with a dot, so the note cannot go there." };
+  }
+  if (/[:*?"<>|#^[\]]/.test(path)) {
+    return { error: 'A note name cannot contain any of these: : * ? " < > | # ^ [ ]' };
+  }
+  return { path: `${path}.md` };
 }
 
 // --- Approval -------------------------------------------------------------
@@ -236,9 +310,22 @@ function describeSetup(settings: AudienceSettings): string {
       ? `Any folder named ${code(rule.folder)} is ${AUDIENCE_PHRASE[rule.audience]}.`
       : `The folder ${code(rule.folder)} is ${AUDIENCE_PHRASE[rule.audience]}.`,
   );
-  const flagged = settings.alsoFlag.map((kind) => KIND_LABEL[kind].many);
-  const markers = settings.markers.map(
-    (marker) => `**${marker.label}**: a folder that contains ${marker.files.map(code).join(" and ")}.`,
+  const flagged: string[] = [];
+  const notFlagged: string[] = [];
+  const coveredByKinds = new Set<string>();
+  for (const kind of FLAGGABLE_KINDS) {
+    const { state, ignored } = kindState(kind, settings.ignore);
+    if (state === "off") {
+      notFlagged.push(KIND_LABEL[kind].many);
+      for (const pattern of kindPatterns(kind)) coveredByKinds.add(pattern);
+    } else {
+      flagged.push(state === "on" ? KIND_LABEL[kind].many : `${KIND_LABEL[kind].many} (except ${ignored.join(", ")})`);
+    }
+  }
+  const otherIgnored = settings.ignore.filter((entry) => !coveredByKinds.has(entry.trim().toLowerCase()));
+  const badge = isHexColor(settings.badgeColor) ? `the custom colour ${code(settings.badgeColor)}` : code(settings.badgeColor);
+  const markers = settings.markers.map((marker) =>
+    `**${marker.label}**: a folder that contains ${marker.files.map(code).join(" and ") || "(no files listed yet)"}. ${marker.help}`.trim(),
   );
   const projects = settings.projects.map((link) => `${code(link.folder)} is linked to ${code(link.path)}.`);
   const commands = settings.commands.map(
@@ -252,11 +339,13 @@ function describeSetup(settings: AudienceSettings): string {
     `**Folder rules (${rules.length}):**`,
     bullets(rules, "None."),
     "",
-    "**Files that get a “!” badge:** anything Obsidian cannot show" +
-      (flagged.length > 0 ? `, plus ${flagged.join(", ")}.` : "."),
-    `Ignored names: ${settings.ignore.map(code).join(", ") || "none"}.`,
+    `**Files that get a “!” badge:** ${flagged.join(", ") || "none of the usual kinds"}, ` +
+      "and any other file Obsidian cannot show.",
+    `Switched off: ${notFlagged.join(", ") || "nothing"}.`,
+    `Other ignored names: ${otherIgnored.map(code).join(", ") || "none"}.`,
+    `The badge colour is ${badge}.`,
     "",
-    `**Folder markers (${markers.length}):**`,
+    `**Folder labels (${markers.length}):**`,
     bullets(markers, "None."),
     "",
     `**Linked projects (${projects.length}):**`,
@@ -278,9 +367,9 @@ const REFERENCE = `| Setting | What it does |
 |---|---|
 | \`property\` | The name of the property at the top of a note that says who the note is for. |
 | \`rules\` | Folder rules. Each has \`folder\`, \`scope\` (\`path\` for one exact folder, \`name\` for any folder with that name) and \`audience\` (\`human\`, \`ai\` or \`both\`). A note's own property always wins. |
-| \`alsoFlag\` | Kinds of file to flag even though Obsidian can show them. Allowed: \`script\`, \`data\`, \`database\`, \`document\`, \`archive\`, \`media\`. Files Obsidian cannot show are always flagged. |
-| \`ignore\` | File and folder names to skip entirely. \`*.ext\` skips every file with that extension. |
-| \`markers\` | Labels for folders. Each has a \`label\` and a list of \`files\`; a folder containing all of them gets the label. |
+| \`badgeColor\` | The colour of the “!” badge. One of \`orange\`, \`yellow\`, \`red\`, \`green\`, \`blue\`, \`purple\`, \`pink\`, \`accent\` (the theme's accent colour), \`subtle\` (grey), or a custom colour written as \`"#rrggbb"\`. |
+| \`ignore\` | The one list that decides what is not flagged. A file or folder name skips everything with that name. \`*.ext\` skips every file with that extension. A whole kind of file (scripts, data files, databases, documents, archives, media) is switched off by listing all of its extensions here, which is what the switches in Settings → Audience do. |
+| \`markers\` | Labels for folders. Each has a \`label\`, a list of \`files\` and a \`help\` sentence explaining the label; a folder containing all of the files gets the label. |
 | \`projects\` | Links from a vault \`folder\` to a real project \`path\` on disk. A link covers the folders beneath it. |
 | \`projectsRoot\` | Optional. The folder where projects usually live, used to guess the path when linking. |
 | \`commands\` | The buttons that start an AI. Each has \`name\`, \`run\` (the command line), \`where\` (\`vault\`, \`project\` or \`worktree\`) and \`help\`. \`run\` may use \`{{folder}}\`, \`{{project}}\`, \`{{vault}}\` and \`{{file}}\`. |

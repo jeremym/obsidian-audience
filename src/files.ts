@@ -3,8 +3,11 @@
 
 export type Kind = "note" | "script" | "data" | "database" | "document" | "archive" | "media" | "other";
 
-/** The kinds a user can choose to flag even when Obsidian is able to show them. */
+/** The kinds that have an on/off switch in the settings. */
 export const FLAGGABLE_KINDS: readonly Kind[] = ["script", "data", "database", "document", "archive", "media"];
+
+/** Switched off until the user asks for them: notes usually have many attachments. */
+export const DEFAULT_OFF_KINDS: readonly Kind[] = ["media"];
 
 const EXTENSIONS: Record<Exclude<Kind, "other">, readonly string[]> = {
   note: ["md", "canvas", "base"],
@@ -71,6 +74,8 @@ export interface Marker {
   label: string;
   /** Every one of these must be present in a folder for the label to apply. */
   files: string[];
+  /** Plain-language explanation of what the label means. */
+  help: string;
 }
 
 /** Lower-case extension without the dot. "" for names with none, including dotfiles such as ".env". */
@@ -118,11 +123,85 @@ export function isIgnored(name: string, ignore: readonly string[]): boolean {
   });
 }
 
-/** Flag anything Obsidian cannot show, plus any kind the user asked to be told about. */
-export function shouldFlag(file: { kind: Kind; openable: boolean }, alsoFlag: readonly Kind[]): boolean {
+/**
+ * Whether a file that is not on the ignore list gets flagged.
+ * Anything Obsidian cannot show is flagged. So is every script, document and so on,
+ * because a kind is switched off by putting its extensions on the ignore list.
+ */
+export function shouldFlag(file: { kind: Kind; openable: boolean }): boolean {
   if (!file.openable) return true;
-  if (file.kind === "note") return false;
-  return alsoFlag.includes(file.kind);
+  return file.kind !== "note" && file.kind !== "other";
+}
+
+// --- Kinds and the ignore list ---------------------------------------------
+// There is one list that decides what is skipped: the ignore list. The switch for
+// a kind of file is a shortcut that adds or removes that kind's extensions in it.
+
+/** The ignore entries that switch a kind off, for example "*.py". */
+export function kindPatterns(kind: Kind): string[] {
+  return kind === "other" ? [] : EXTENSIONS[kind].map((extension) => `*.${extension}`);
+}
+
+function normalised(entry: string): string {
+  return entry.trim().toLowerCase();
+}
+
+export interface KindState {
+  /** "on": none of its extensions are ignored. "off": all are. "partial": some are. */
+  state: "on" | "off" | "partial";
+  /** Which of the kind's extensions are on the ignore list. */
+  ignored: string[];
+}
+
+export function kindState(kind: Kind, ignore: readonly string[]): KindState {
+  const present = new Set(ignore.map(normalised));
+  const patterns = kindPatterns(kind);
+  const ignored = patterns.filter((pattern) => present.has(pattern));
+  const state = ignored.length === 0 ? "on" : ignored.length === patterns.length ? "off" : "partial";
+  return { state, ignored };
+}
+
+/** Switches a kind on or off by editing the ignore list. Entries the user typed themselves are left alone. */
+export function setKindFlagged(ignore: readonly string[], kind: Kind, on: boolean): string[] {
+  const patterns = kindPatterns(kind);
+  if (on) {
+    const remove = new Set(patterns);
+    return ignore.filter((entry) => !remove.has(normalised(entry)));
+  }
+  const present = new Set(ignore.map(normalised));
+  return [...ignore, ...patterns.filter((pattern) => !present.has(pattern))];
+}
+
+/**
+ * The ignore list as text for editing: one entry per line, except that the extensions
+ * of a kind that is switched off share one line, so the list stays short enough to read.
+ */
+export function formatIgnore(ignore: readonly string[]): string {
+  const off = FLAGGABLE_KINDS.filter((kind) => kindState(kind, ignore).state === "off");
+  const grouped = new Set(off.flatMap(kindPatterns));
+  const single = ignore.filter((entry) => !grouped.has(normalised(entry)));
+  return [...single, ...off.map((kind) => kindPatterns(kind).join(", "))].join("\n");
+}
+
+/** Reads the text back: entries are separated by new lines or commas. Repeats are dropped. */
+export function parseIgnore(text: string): string[] {
+  const seen = new Set<string>();
+  const entries: string[] = [];
+  for (const piece of text.split(/[\n,]/)) {
+    const entry = piece.trim();
+    if (!entry || seen.has(normalised(entry))) continue;
+    seen.add(normalised(entry));
+    entries.push(entry);
+  }
+  return entries;
+}
+
+/** A few of a kind's extensions, for explaining what a switch covers: ".py, .sh, .js and 29 more". */
+export function sampleExtensions(kind: Kind, count = 5): string {
+  const all = kind === "other" ? [] : EXTENSIONS[kind];
+  const shown = all.slice(0, count).map((extension) => `.${extension}`);
+  const rest = all.length - shown.length;
+  return rest > 0 ? `${shown.join(", ")} and ${rest} more` : shown.join(", ");
 }
 
 /** True when the file is worth showing as plain text inside Obsidian. */
@@ -155,7 +234,10 @@ export function describeKinds(byKind: Partial<Record<Kind, number>>): string {
 }
 
 /** Labels of the markers whose files are all present. Names are compared ignoring case. */
-export function matchMarkers(namesInFolder: ReadonlySet<string>, markers: readonly Marker[]): string[] {
+export function matchMarkers(
+  namesInFolder: ReadonlySet<string>,
+  markers: readonly Pick<Marker, "label" | "files">[],
+): string[] {
   return markers
     .filter((marker) => marker.files.length > 0 && marker.files.every((file) => namesInFolder.has(file.toLowerCase())))
     .map((marker) => marker.label);

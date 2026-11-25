@@ -1,7 +1,7 @@
 {
   "id": "audience",
   "name": "Audience",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "minAppVersion": "1.8.0",
   "description": "See the scripts and other files Obsidian hides, start an AI in the right folder, and mark notes as written for the human or for the AI.",
   "author": "Jeremy",

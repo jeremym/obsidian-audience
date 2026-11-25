@@ -1,8 +1,10 @@
 import { Menu, Notice, Plugin, TFile, TFolder, debounce, normalizePath, type MenuItem, type TAbstractFile } from "obsidian";
 import { AUDIENCES, resolveAudience, type Audience, type FolderRule, type Resolution } from "./audience.ts";
+import { badgeBackground, parseRgb, readableOn, toHex } from "./color.ts";
 import {
   DEFAULT_CONFIG_PATH,
   allSignatures,
+  checkConfigPath,
   defaultSettings,
   findProject,
   projectSignature,
@@ -15,6 +17,7 @@ import { PREVIEW_LIMIT_BYTES, describeKinds, isTextLike, parentOf, type ExtraFil
 import { FILE_VIEW_TYPE, FilePreviewView } from "./fileview";
 import { AUDIENCE_LABEL } from "./labels";
 import { Launcher, fileManagerLabel } from "./launcher";
+import { askText } from "./modals";
 import { Scanner } from "./scanner";
 import { AudienceSettingTab } from "./settings";
 import { AudienceView, VIEW_TYPE } from "./view";
@@ -27,6 +30,8 @@ interface StoredData {
   /** A copy of the settings, used until the config note has been read. */
   settings?: unknown;
 }
+
+const BADGE_VARIABLES = ["--audience-flag-bg", "--audience-flag-fg", "--audience-flag-text"];
 
 /** How many hidden files a folder's menu lists before pointing to the tab. */
 const MENU_FILE_LIMIT = 10;
@@ -57,6 +62,7 @@ export default class AudiencePlugin extends Plugin {
       }
       this.badges.refresh();
       this.updateStatusBar();
+      this.applyBadgeColor();
     },
     200,
     true,
@@ -114,6 +120,9 @@ export default class AudiencePlugin extends Plugin {
 
     this.registerEvent(this.app.workspace.on("file-menu", (menu, file) => this.addToFileMenu(menu, file)));
     this.registerEvent(this.app.workspace.on("layout-change", () => this.badges.refresh()));
+    // The badge's text colour depends on the theme, so work it out again when the theme changes.
+    this.registerEvent(this.app.workspace.on("css-change", () => this.applyBadgeColor()));
+    this.applyBadgeColor();
     this.registerEvent(this.app.metadataCache.on("changed", this.refresh));
     this.registerEvent(this.app.metadataCache.on("resolved", this.refresh));
 
@@ -134,6 +143,55 @@ export default class AudiencePlugin extends Plugin {
 
   onunload(): void {
     this.badges.detach();
+    for (const body of this.windowBodies()) {
+      for (const name of BADGE_VARIABLES) body.style.removeProperty(name);
+    }
+  }
+
+  // --- Badge colour ---------------------------------------------------------
+
+  /**
+   * Hands the chosen colour to the stylesheet, with text that stays readable on top of it.
+   * Obsidian can show panes, and its settings, in separate windows, so every window gets it.
+   * Pass an element to cover one that is not part of the workspace, such as the settings screen.
+   */
+  applyBadgeColor(extra?: HTMLElement): void {
+    const color = this.settings.badgeColor;
+    const background = badgeBackground(color);
+    let text = "var(--text-normal)";
+    if (color === "accent") text = "var(--text-on-accent)";
+    else if (color !== "subtle") text = readableOn(this.resolveColor(background));
+
+    const targets = this.windowBodies();
+    if (extra) targets.add(extra.ownerDocument.body);
+    for (const { style } of targets) {
+      style.setProperty("--audience-flag-bg", background);
+      style.setProperty("--audience-flag-fg", text);
+      // Where the colour is used for text, such as the count in the status bar.
+      style.setProperty("--audience-flag-text", color === "subtle" ? "var(--text-muted)" : background);
+    }
+  }
+
+  /** The page body of the main window and of every window a pane has been moved into. */
+  private windowBodies(): Set<HTMLElement> {
+    const bodies = new Set<HTMLElement>([document.body]);
+    this.app.workspace.iterateAllLeaves((leaf) => bodies.add(leaf.view.containerEl.ownerDocument.body));
+    return bodies;
+  }
+
+  /** The badge colour as "#rrggbb", whatever it was chosen as. Used to set up the colour picker. */
+  badgeHex(): string {
+    return toHex(this.resolveColor(badgeBackground(this.settings.badgeColor)));
+  }
+
+  /** Asks the browser what a CSS colour, such as a theme variable, comes out as. */
+  private resolveColor(css: string): [number, number, number] {
+    const probe = document.body.createDiv();
+    probe.style.display = "none";
+    probe.style.backgroundColor = css;
+    const resolved = parseRgb(getComputedStyle(probe).backgroundColor);
+    probe.remove();
+    return resolved ?? [233, 151, 63];
   }
 
   // --- Audience -------------------------------------------------------------
@@ -203,9 +261,73 @@ export default class AudiencePlugin extends Plugin {
     this.refresh();
   }
 
-  setConfigPath(path: string): void {
-    this.configPath = normalizePath(path.endsWith(".md") ? path : `${path}.md`);
-    this.persist();
+  /**
+   * Asks where the config note should live, saying what will happen before anything is changed.
+   * Resolves true if the note was moved.
+   */
+  async promptMoveConfigNote(): Promise<boolean> {
+    const { vault } = this.app;
+    const current = this.configNote.path;
+    const taken = (path: string): boolean => {
+      const wanted = path.toLowerCase();
+      return vault.getAllLoadedFiles().some((file) => file.path.toLowerCase() === wanted);
+    };
+
+    const answer = await askText(this.app, {
+      title: "Move the config note",
+      description:
+        `The note is at “${current}” now. Type where it should live instead, for example “Settings/Audience config”. ` +
+        "Nothing changes until you press the button.",
+      value: current.replace(/\.md$/i, ""),
+      placeholder: DEFAULT_CONFIG_PATH.replace(/\.md$/i, ""),
+      confirmText: "Create it and move my settings",
+      check: (value) => {
+        const result = checkConfigPath(value, vault.configDir);
+        if ("error" in result) return { message: result.error, blocked: true };
+        if (result.path.toLowerCase() === current.toLowerCase()) {
+          return { message: "The note is already there. Type a different place, or press Cancel.", blocked: true };
+        }
+        if (taken(result.path)) {
+          return { message: `Something is already saved at “${result.path}”. Choose a different name.`, blocked: true };
+        }
+        const folder = parentOf(result.path);
+        const newFolder = folder !== "" && !taken(folder) ? ` The folder “${folder}” does not exist yet either, so it will be created too.` : "";
+        return {
+          message:
+            `“${result.path}” does not exist yet. It will be created now and your settings moved into it. ` +
+            `The old note at “${current}” will be removed.${newFolder}`,
+          blocked: false,
+        };
+      },
+    });
+    if (!answer) return false;
+
+    const result = checkConfigPath(answer.value, vault.configDir);
+    if ("error" in result || taken(result.path)) return false;
+    try {
+      await this.moveConfigNote(result.path);
+      new Notice(`The config note now lives at “${result.path}”.`);
+      return true;
+    } catch (error) {
+      console.error("Audience: could not move the config note", error);
+      new Notice(`Audience could not move its config note to “${result.path}”. It is still at “${this.configNote.path}”.`);
+      return false;
+    }
+  }
+
+  private async moveConfigNote(path: string): Promise<void> {
+    const { vault, fileManager } = this.app;
+    // Make sure the note holds the latest settings before it moves.
+    await this.configNote.write();
+    const folder = parentOf(path);
+    if (folder !== "" && !vault.getAbstractFileByPath(folder)) await vault.createFolder(folder);
+
+    const old = vault.getAbstractFileByPath(this.configNote.path);
+    // Moving, rather than copying and deleting, keeps any links to the note working.
+    if (old instanceof TFile) await fileManager.renameFile(old, path);
+    this.configPath = normalizePath(path);
+    await this.saveStored();
+    await this.configNote.write();
   }
 
   private async loadStored(): Promise<void> {
