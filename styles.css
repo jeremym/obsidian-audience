@@ -1,11 +1,22 @@
 .audience-view {
-  padding: var(--size-4-4);
+  padding: 0 var(--size-4-4) var(--size-4-4);
 }
 
+/* Keep rows narrow enough that a note's buttons sit close to its name, even in a very wide window. */
+.audience-view > * {
+  max-width: 54rem;
+}
+
+/* The three lists stay reachable while scrolling. */
 .audience-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   gap: var(--size-4-2);
+  padding: var(--size-4-4) 0 var(--size-4-2);
+  background-color: var(--background-primary);
 }
 
 .audience-tab {
