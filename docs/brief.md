@@ -25,7 +25,7 @@ and there is no easy way to start an agent in the right place from inside the va
 ## Build order
 
 1. Plugin core: the property rules, the tab, one-click sorting. **Done in 0.1.0.**
-2. Tell Claude and Codex to set `audience` on every note they write.
+2. Tell Claude and Codex to set `audience` on every note they write. **Done:** added to both tools' Obsidian skills.
 3. Launchers: project mapping, the three actions, custom commands.
 4. Config note: the prompt-style note, a "walk me through my setup" action, the approval guard.
 5. Optional detectors, with file-tree badges last (Obsidian has no official way to decorate the file tree).
