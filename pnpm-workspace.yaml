@@ -1,0 +1,3 @@
+# esbuild's install script is only a self-check; the bundler works without it.
+allowBuilds:
+  esbuild: false

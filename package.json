@@ -1,0 +1,22 @@
+{
+  "name": "audience-plugin",
+  "version": "0.1.0",
+  "description": "Obsidian plugin: mark notes as written for the human or for the AI, and see each side in one tab.",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.ts\""
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "esbuild": "^0.28.2",
+    "obsidian": "^1.14.4",
+    "typescript": "^7.0.2"
+  },
+  "packageManager": "pnpm@11.11.0"
+}
