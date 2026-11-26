@@ -20,10 +20,10 @@ Obsidian no longer takes pull requests to `obsidian-releases`. Plugins are submi
 - [x] `versions.json` present.
 - [x] README discloses what happens outside the vault: running commands, temporary scripts, linked project folders, git worktrees, no network.
 - [x] Obsidian's lint rules (`eslint-plugin-obsidianmd`, recommended set) report no errors. Two warnings remain: Node modules loaded inside functions, and the settings tab not yet using the newer declarative settings API.
-- [ ] First release published (tag `0.4.0`) with the three files attached.
+- [x] First release published (tag `0.4.0`) with the three files attached.
 - [ ] Sign in at community.obsidian.md with an Obsidian account and connect GitHub.
 - [ ] Plugins → New plugin → the repo URL. Agree to the developer policies.
-- [ ] Optional first: “Review branch” to see the scanner's report before submitting.
+- [ ] The automated review starts on submit. To rerun it: open the entry under “Your entries” → **…** → **Request review**. To scan a branch without a release: the entry's page → **Review branch** (in “Fix a failed review”). Both only exist after submitting.
 - [ ] Read the scanner's report: Manifest, Releases, Source code, Build verification. Errors block listing; warnings do not. Fix by publishing a new, higher release.
 - [ ] Build verification runs `pnpm build` / `npm run build` and compares the output with the release. If the scanner cannot run TypeScript 7's `tsc`, move `typecheck` out of `build`.
 - [ ] Once listed, post in the Obsidian forum (Share & showcase) and Discord `#updates`.
