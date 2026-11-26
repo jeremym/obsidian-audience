@@ -426,8 +426,10 @@ export default class AudiencePlugin extends Plugin {
     }
 
     if (this.launcher.unavailableReason() !== null) return;
+    const worktrees = this.launcher.canMakeWorktree(folder);
     for (const command of this.settings.commands) {
       if (!command.name.trim()) continue;
+      if (command.where === "worktree" && !worktrees) continue;
       menu.addItem((item) =>
         item
           .setTitle(command.name)

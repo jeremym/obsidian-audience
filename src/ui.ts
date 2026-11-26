@@ -29,7 +29,11 @@ export function renderLaunchButtons(plugin: AudiencePlugin, container: HTMLEleme
   const { settings, launcher } = plugin;
   if (launcher.unavailableReason() !== null) return;
 
-  const commands = settings.commands.filter((command) => command.name.trim() !== "");
+  // Worktrees need git. When the linked project is not kept in git, its worktree buttons are left out.
+  const worktrees = launcher.canMakeWorktree(context.folder);
+  const commands = settings.commands.filter(
+    (command) => command.name.trim() !== "" && (command.where !== "worktree" || worktrees),
+  );
   if (commands.length > 0) {
     const row = container.createDiv({ cls: "audience-actions" });
     row.createSpan({ cls: "audience-actions-label", text: "Start an AI:" });
@@ -105,6 +109,17 @@ export function renderProjectButtons(plugin: AudiencePlugin, container: HTMLElem
     attr: { "aria-label": `Change which folder on disk “${link.folder}” is linked to` },
   });
   change.addEventListener("click", () => void launcher.linkProject(folder));
+  if (!launcher.canMakeWorktree(folder)) {
+    row.createSpan({
+      cls: "audience-note",
+      text: "Not in git, so worktree buttons are hidden",
+      attr: {
+        "aria-label":
+          "This project folder is not kept in git, which is fine. Buttons that start an AI in a new worktree need " +
+          "git, so they are hidden here. Everything else works as usual.",
+      },
+    });
+  }
 }
 
 function fileManagerName(): string {

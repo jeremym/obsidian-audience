@@ -82,6 +82,22 @@ export function buildScript(plan: LaunchPlan): string {
   return lines.join("\n");
 }
 
+/**
+ * True when a folder, or a folder above it, holds a ".git" entry, so git can make a worktree from it.
+ * ".git" is a folder in a normal repository and a file inside a worktree; both count.
+ * Many project folders are not kept in git, and that is fine: worktree buttons are hidden for them.
+ * Takes the file check as a parameter so it can be tested without a disk.
+ */
+export function isGitFolder(folder: string, exists: (path: string) => boolean): boolean {
+  let current = folder.replace(/\/+$/, "") || "/";
+  for (;;) {
+    if (exists(current === "/" ? "/.git" : `${current}/.git`)) return true;
+    if (current === "/" || current === "") return false;
+    const cut = current.lastIndexOf("/");
+    current = cut <= 0 ? "/" : current.slice(0, cut);
+  }
+}
+
 export function defaultTerminal(platform: string): string {
   if (platform === "darwin") return "open -a Terminal {{script}}";
   return "x-terminal-emulator -e {{script}}";

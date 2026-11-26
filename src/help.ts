@@ -146,7 +146,8 @@ export const HELP = {
             "For projects kept in git, a tool that records every change to a project. A worktree is a second copy of " +
               "the project’s files in its own folder, on its own branch (a separate line of changes). The AI works in " +
               "that copy, so your main copy stays untouched until you decide to merge the changes in. " +
-              "Skip this unless you already use git.",
+              "Skip this unless you already use git. If a linked project folder is not kept in git, which is common " +
+              "and fine, these buttons are hidden for it.",
           ],
         ],
       },

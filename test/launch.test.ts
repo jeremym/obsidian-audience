@@ -10,6 +10,7 @@ import {
   defaultBranch,
   expandHome,
   fillTemplate,
+  isGitFolder,
   isValidBranch,
   kebab,
   shellQuote,
@@ -97,4 +98,22 @@ test("the script stops when the worktree cannot be made", () => {
   );
   assert.match(output, /could not create the worktree/);
   assert.doesNotMatch(output, /SHOULD-NOT-RUN/);
+});
+
+test("isGitFolder finds .git in the folder or any folder above it", () => {
+  const has = (...paths: string[]) => (path: string) => paths.includes(path);
+  assert.equal(isGitFolder("/Users/me/code/app", has("/Users/me/code/app/.git")), true);
+  assert.equal(isGitFolder("/Users/me/code/app/src", has("/Users/me/code/app/.git")), true);
+  assert.equal(isGitFolder("/Users/me/code/app/", has("/Users/me/code/app/.git")), true);
+  assert.equal(isGitFolder("/Users/me/garden-site", has("/Users/me/code/app/.git")), false);
+  assert.equal(isGitFolder("/Users/me/garden-site", has()), false);
+});
+
+test("isGitFolder agrees with git on real folders", () => {
+  const plain = realpathSync(mkdtempSync(join(tmpdir(), "audience-plain-")));
+  assert.equal(isGitFolder(plain, existsSync), false);
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), "audience-repo-")));
+  execFileSync("git", ["init", "-q", repo]);
+  assert.equal(isGitFolder(repo, existsSync), true);
+  assert.equal(isGitFolder(join(repo, "missing/child"), existsSync), true);
 });

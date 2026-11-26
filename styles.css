@@ -450,3 +450,8 @@
 .audience-others > .audience-list:focus-within {
   opacity: 1;
 }
+
+.audience-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}

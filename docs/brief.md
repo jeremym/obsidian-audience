@@ -34,7 +34,7 @@ and there is no easy way to start an agent in the right place from inside the va
 8. **Settings screen written for someone new**: a “?” beside every setting opens a plain explanation, the badge colour can be chosen, the config note is moved through a dialog that says what will happen first, and terminal and worktree settings sit under Advanced.
 
 9. **Narrow to one folder**: “Show in the Audience tab” from a badge shows only that folder. The other folders wait in a greyed-out box with a switch to show them. Every folder has “Open folder” and “Copy folder path”, and a linked project has “Open project folder” and “Copy project path”.
-10. **Worktree check**: “new worktree” commands stop with a plain message when the linked project is not a git repository, before asking for a branch name.
+10. **Projects without git**: many project folders are not kept in git, and that is fine. When a linked project is not, its “new worktree” buttons are hidden and a short note says why. Folders with no link yet still show them, and the command still stops with a plain message if the project turns out not to be in git.
 
 ## Not built yet
 

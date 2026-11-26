@@ -16,6 +16,7 @@ import {
   defaultTerminal,
   expandHome,
   fillTemplate,
+  isGitFolder,
   isValidBranch,
   kebab,
   type LaunchPlan,
@@ -80,6 +81,17 @@ export class Launcher {
   projectPath(folder: string): string | null {
     const link = findProject(folder, this.plugin.settings.projects);
     return link ? expandHome(link.path, homeDir()) : null;
+  }
+
+  /**
+   * Whether worktree buttons make sense for a vault folder. True when it has no linked project yet (clicking asks
+   * for one), or its project is kept in git. False when the linked project folder is not a git folder.
+   */
+  canMakeWorktree(folder: string): boolean {
+    const project = this.projectPath(folder);
+    if (project === null) return true;
+    const fs = require("fs") as typeof import("node:fs");
+    return isGitFolder(project, fs.existsSync);
   }
 
   async run(command: LaunchCommand, context: LaunchContext): Promise<void> {
@@ -147,7 +159,7 @@ export class Launcher {
     const plan: LaunchPlan = { cwd, run: runLine, title: command.name };
     if (command.where === "worktree") {
       // Checked before asking for a branch name, so nobody names a branch for a worktree that cannot be made.
-      if (!isGitRepository(projectPath)) {
+      if (!isGitFolder(projectPath, fs.existsSync)) {
         new Notice(
           `${abbreviateHome(projectPath, os.homedir())} is not a git repository, so a worktree cannot be made there. ` +
             "Start the AI in the project instead, or turn the folder into a repository first (git init).",
@@ -291,21 +303,6 @@ export class Launcher {
     const app = this.plugin.app as unknown as { showInFolder?: (path: string) => void };
     if (Platform.isDesktopApp && app.showInFolder) app.showInFolder(vaultPath);
     else new Notice("Showing a file in its folder only works in the desktop app.");
-  }
-}
-
-/** True when git says the folder is inside a working copy. False when it is not, or git is missing. */
-function isGitRepository(folder: string): boolean {
-  try {
-    const { execFileSync } = require("child_process") as typeof import("node:child_process");
-    const out = execFileSync("git", ["-C", folder, "rev-parse", "--is-inside-work-tree"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-      timeout: 5000,
-    });
-    return out.trim() === "true";
-  } catch {
-    return false;
   }
 }
 
