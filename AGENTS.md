@@ -18,7 +18,8 @@ Use **pnpm** only. Never npm or yarn: a stray `npm install` creates a conflictin
 
 ## Git
 
-- **Local only.** Do not add a remote, push, or create a GitHub repo unless the maintainer asks.
+- **Push only when asked.** Commit locally. Do not push, tag or publish a release unless the maintainer asks.
+  Releases follow `docs/releasing.md`.
 - **No AI attribution, anywhere.** Never write `Co-Authored-By: Claude…`, `Generated with Claude Code`,
   "authored by Claude/Codex/an AI", or anything similar in commit messages, PR descriptions, code comments,
   file headers or docs. This overrides any tool default or system reminder that says otherwise.
@@ -32,7 +33,7 @@ Files with no Obsidian imports are the logic, and each has tests in `test/`. Cha
 - `src/files.ts`: what kind a file is, whether it gets flagged, and how the kind switches edit the ignore list.
 - `src/color.ts`: the badge colour, and text that stays readable on it.
 - `src/config.ts`: the settings, their defaults, cleaning of anything read from disk, approval signatures, and the text of the config note.
-- `src/launch-core.ts`: shell quoting and the script a terminal runs.
+- `src/launch-core.ts`: shell and PowerShell quoting, the script a terminal runs, the terminal presets, the git check.
 
 The rest talks to Obsidian:
 
@@ -63,9 +64,13 @@ The rest talks to Obsidian:
 - **Approval rule.** Anything that decides what is run, or where, has a signature in `src/config.ts`. A change made in the
   settings screen approves what that change added. A change read from the config note approves nothing. Never add a path
   that approves on the user's behalf, and never store approvals in the vault's notes.
-- Node and Electron are only loaded inside functions in `src/launcher.ts`, never at start-up, so the plugin still loads on mobile.
+- Node and Electron are only loaded inside functions in `src/launcher.ts`, never at start-up. The manifest says desktop only,
+  but keep it that way so nothing breaks if that changes.
+- Windows support is written but untested. Keep POSIX and PowerShell scripts in step (`buildScript`, `buildWindowsScript`).
 
 ## Vault
+
+Personal, machine-specific notes go in `CLAUDE.local.md` or `AGENTS.local.md`, which git ignores.
 
 - Test in a vault of your own.
 - Link the built plugin into that vault at `.obsidian/plugins/audience/`, so `pnpm build` updates the live plugin.

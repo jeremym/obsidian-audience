@@ -9,3 +9,7 @@ data.json
 .context/
 .conductor/settings.local.toml
 .DS_Store
+
+# Personal notes for local AI sessions
+CLAUDE.local.md
+AGENTS.local.md
