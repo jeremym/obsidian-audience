@@ -33,6 +33,9 @@ and there is no easy way to start an agent in the right place from inside the va
 7. **Folder labels** (called `markers` in the settings): user-defined labels for folders containing given files, each with its own explanation. OKF is one example, not a requirement.
 8. **Settings screen written for someone new**: a “?” beside every setting opens a plain explanation, the badge colour can be chosen, the config note is moved through a dialog that says what will happen first, and terminal and worktree settings sit under Advanced.
 
+9. **Narrow to one folder**: “Show in the Audience tab” from a badge shows only that folder. The other folders wait in a greyed-out box with a switch to show them. Every folder has “Open folder” and “Copy folder path”, and a linked project has “Open project folder” and “Copy project path”.
+10. **Worktree check**: “new worktree” commands stop with a plain message when the linked project is not a git repository, before asking for a branch name.
+
 ## Not built yet
 
 - Windows support for launchers.

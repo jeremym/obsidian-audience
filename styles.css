@@ -393,3 +393,60 @@
   border: 1px solid var(--color-orange);
   border-radius: var(--radius-m);
 }
+
+/* --- Narrowed to one folder --------------------------------------------- */
+
+.audience-focus {
+  margin: var(--size-4-3) 0;
+  padding: var(--size-4-2) var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.audience-focus-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding-bottom: var(--size-4-1);
+}
+
+.audience-focus-name {
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-medium);
+  overflow-wrap: anywhere;
+}
+
+.audience-focus-head button {
+  margin-left: auto;
+}
+
+/* The folders outside the focus: a greyed-out box with the switch to show them inside it. */
+.audience-others {
+  margin-top: var(--size-4-4);
+  padding: var(--size-4-2) var(--size-4-3);
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-hover);
+}
+
+.audience-others-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  color: var(--text-muted);
+}
+
+.audience-others > .audience-list {
+  margin-top: var(--size-4-2);
+  opacity: 0.55;
+  transition: opacity 120ms ease;
+}
+
+.audience-others > .audience-list:hover,
+.audience-others > .audience-list:focus-within {
+  opacity: 1;
+}

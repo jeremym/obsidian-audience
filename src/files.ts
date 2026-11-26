@@ -109,6 +109,11 @@ export function ancestorsOf(folder: string): string[] {
   return result;
 }
 
+/** True when a folder is the given folder or sits somewhere inside it. "" is the vault root and holds everything. */
+export function isInside(folder: string, within: string): boolean {
+  return within === "" || folder === within || folder.startsWith(`${within}/`);
+}
+
 export function hasDotSegment(path: string): boolean {
   return path.split("/").some((segment) => segment.startsWith("."));
 }

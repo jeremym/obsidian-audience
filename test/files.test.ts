@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   ancestorsOf,
+  isInside,
   describeKinds,
   extensionOf,
   formatIgnore,
@@ -66,6 +67,15 @@ test("isIgnored matches whole names and *.ext patterns, ignoring case", () => {
   assert.equal(isIgnored("build.cpython-313.pyc", ignore), true);
   assert.equal(isIgnored("build.py", ignore), false);
   assert.equal(isIgnored(".github", ignore), false);
+});
+
+test("isInside matches a folder and its sub-folders, not folders that only share a prefix", () => {
+  assert.equal(isInside("Garden Site", "Garden Site"), true);
+  assert.equal(isInside("Garden Site/bin", "Garden Site"), true);
+  assert.equal(isInside("Garden Sites", "Garden Site"), false);
+  assert.equal(isInside("Other", "Garden Site"), false);
+  assert.equal(isInside("", "Garden Site"), false);
+  assert.equal(isInside("Anything/at/all", ""), true);
 });
 
 test("ancestorsOf walks up to the vault root", () => {

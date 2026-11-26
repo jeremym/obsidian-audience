@@ -57,7 +57,7 @@ export class FilePreviewView extends ItemView {
     header.createEl("h2", { cls: "audience-file-title", text: baseName(path) });
     header.createDiv({ cls: "audience-file-path", text: path });
 
-    if (Platform.isDesktopApp) {
+    if (Platform.isDesktopApp && !Platform.isMobile) {
       const actions = header.createDiv({ cls: "audience-actions" });
       const open = actions.createEl("button", {
         text: "Open in its app",

@@ -46,13 +46,19 @@ function node(): {
   };
 }
 
+/** The user's home folder. Loads only Node's "os" module, so it is safe wherever a path is shown. */
+function homeDir(): string {
+  return (require("os") as typeof import("node:os")).homedir();
+}
+
 /** Starts commands in a terminal window, and manages which project folder each vault folder is linked to. */
 export class Launcher {
   constructor(private readonly plugin: AudiencePlugin) {}
 
   /** Null when launching works here, otherwise the reason it does not. */
   unavailableReason(): string | null {
-    if (!Platform.isDesktopApp) return "Starting an AI only works in the desktop app.";
+    // isMobile as well, so Obsidian's mobile emulation on a computer behaves like a phone.
+    if (!Platform.isDesktopApp || Platform.isMobile) return "Starting an AI only works in the desktop app.";
     if (Platform.isWin) return "Starting an AI is not supported on Windows yet.";
     if (!(this.plugin.app.vault.adapter instanceof FileSystemAdapter)) return "This vault is not stored on disk.";
     return null;
@@ -65,9 +71,15 @@ export class Launcher {
 
   /** The absolute path on disk for a vault folder or file. */
   absolute(vaultRelative: string): string | null {
-    const base = this.vaultPath();
-    if (base === null) return null;
-    return vaultRelative === "" ? base : node().path.join(base, vaultRelative);
+    const { adapter } = this.plugin.app.vault;
+    if (!(adapter instanceof FileSystemAdapter)) return null;
+    return vaultRelative === "" ? adapter.getBasePath() : adapter.getFullPath(vaultRelative);
+  }
+
+  /** The full path of the project folder a vault folder is linked to, or null when it has none. */
+  projectPath(folder: string): string | null {
+    const link = findProject(folder, this.plugin.settings.projects);
+    return link ? expandHome(link.path, homeDir()) : null;
   }
 
   async run(command: LaunchCommand, context: LaunchContext): Promise<void> {
@@ -134,6 +146,15 @@ export class Launcher {
 
     const plan: LaunchPlan = { cwd, run: runLine, title: command.name };
     if (command.where === "worktree") {
+      // Checked before asking for a branch name, so nobody names a branch for a worktree that cannot be made.
+      if (!isGitRepository(projectPath)) {
+        new Notice(
+          `${abbreviateHome(projectPath, os.homedir())} is not a git repository, so a worktree cannot be made there. ` +
+            "Start the AI in the project instead, or turn the folder into a repository first (git init).",
+          10000,
+        );
+        return;
+      }
       const answer = await askText(this.plugin.app, {
         title: "New worktree",
         description:
@@ -244,10 +265,47 @@ export class Launcher {
     else new Notice("Opening a file in another app only works in the desktop app.");
   }
 
+  /** Opens a folder on disk in Finder (or the file manager), showing what is inside it. Takes a full path. */
+  async openFolder(fullPath: string): Promise<void> {
+    if (!Platform.isDesktopApp) {
+      new Notice("Opening a folder only works in the desktop app.");
+      return;
+    }
+    const { shell } = require("electron") as { shell: { openPath: (path: string) => Promise<string> } };
+    const failure = await shell.openPath(fullPath);
+    if (failure) new Notice(`Could not open ${abbreviateHome(fullPath, homeDir())}: ${failure}`);
+  }
+
+  /** Puts a full path on the clipboard, and says so. */
+  async copyPath(fullPath: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(fullPath);
+      new Notice(`Copied: ${fullPath}`);
+    } catch (error) {
+      console.error("Audience: could not copy", error);
+      new Notice("Could not copy to the clipboard.");
+    }
+  }
+
   showInFileManager(vaultPath: string): void {
     const app = this.plugin.app as unknown as { showInFolder?: (path: string) => void };
     if (Platform.isDesktopApp && app.showInFolder) app.showInFolder(vaultPath);
     else new Notice("Showing a file in its folder only works in the desktop app.");
+  }
+}
+
+/** True when git says the folder is inside a working copy. False when it is not, or git is missing. */
+function isGitRepository(folder: string): boolean {
+  try {
+    const { execFileSync } = require("child_process") as typeof import("node:child_process");
+    const out = execFileSync("git", ["-C", folder, "rev-parse", "--is-inside-work-tree"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5000,
+    });
+    return out.trim() === "true";
+  } catch {
+    return false;
   }
 }
 
