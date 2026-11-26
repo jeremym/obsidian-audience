@@ -239,7 +239,10 @@ export const HELP = {
       "Leave this empty to use the one that comes with your computer (called Terminal on a Mac).",
       "To use a different terminal app, write the command that opens it. Put {{script}} where the file to run goes. " +
         "The plugin writes a small temporary file with the steps, and {{script}} is swapped for that file’s path.",
+      "The quickest way is a button under the box: it lists the terminal apps found on this computer, and one " +
+        "click fills in the right command. The one in use is highlighted.",
       { example: "open -a iTerm {{script}}" },
+      "Warp and Hyper are not offered, because they cannot be told to run a file from outside the app.",
     ],
   },
   worktreePath: {

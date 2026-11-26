@@ -11,16 +11,29 @@ import {
   expandHome,
   fillTemplate,
   isGitFolder,
+  matchPreset,
+  presetsFor,
+  TERMINAL_PRESETS,
   isValidBranch,
   kebab,
   shellQuote,
 } from "../src/launch-core.ts";
 
 /** Runs a generated script the way a terminal would, with a shell that exits at once in place of the user's. */
+/**
+ * Stands in for the user's shell: runs a command given with -lc, as the script asks it to,
+ * and otherwise exits at once instead of leaving an interactive shell open.
+ */
+const FAKE_SHELL = (() => {
+  const path = join(mkdtempSync(join(tmpdir(), "audience-shell-")), "fake-shell");
+  writeFileSync(path, '#!/bin/sh\nif [ "$1" = "-lc" ]; then exec /bin/sh -c "$2"; fi\nexit 0\n', { mode: 0o700 });
+  return path;
+})();
+
 function runScript(script: string): string {
   const path = join(mkdtempSync(join(tmpdir(), "audience-test-")), "launch.command");
   writeFileSync(path, script, { mode: 0o700 });
-  const output = execFileSync(path, { encoding: "utf8", env: { ...process.env, SHELL: "/usr/bin/true" } });
+  const output = execFileSync(path, { encoding: "utf8", env: { ...process.env, SHELL: FAKE_SHELL } });
   assert.equal(existsSync(path), false, "the script should delete itself");
   return output;
 }
@@ -116,4 +129,22 @@ test("isGitFolder agrees with git on real folders", () => {
   execFileSync("git", ["init", "-q", repo]);
   assert.equal(isGitFolder(repo, existsSync), true);
   assert.equal(isGitFolder(join(repo, "missing/child"), existsSync), true);
+});
+
+test("every terminal preset passes the script path, and names are unique per platform", () => {
+  for (const preset of TERMINAL_PRESETS) {
+    assert.ok(preset.template.includes("{{script}}"), preset.name);
+    assert.ok(preset.platform === "darwin" ? preset.app : preset.binary, preset.name);
+  }
+  for (const platform of ["darwin", "linux"]) {
+    const names = presetsFor(platform).map((preset) => preset.name);
+    assert.equal(new Set(names).size, names.length);
+  }
+});
+
+test("the default terminal is one of the presets, so an empty setting shows as picked", () => {
+  assert.equal(matchPreset("", "darwin")?.name, "Terminal");
+  assert.equal(matchPreset("", "linux")?.name, "Default terminal");
+  assert.equal(matchPreset("open -a Ghostty {{script}}", "darwin")?.name, "Ghostty");
+  assert.equal(matchPreset("my-own-terminal {{script}}", "darwin"), null);
 });

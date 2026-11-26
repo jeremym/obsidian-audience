@@ -19,7 +19,9 @@ import {
   isGitFolder,
   isValidBranch,
   kebab,
+  presetsFor,
   type LaunchPlan,
+  type TerminalPreset,
 } from "./launch-core.ts";
 import type AudiencePlugin from "./main";
 import { askText, confirm } from "./modals";
@@ -75,6 +77,26 @@ export class Launcher {
     const { adapter } = this.plugin.app.vault;
     if (!(adapter instanceof FileSystemAdapter)) return null;
     return vaultRelative === "" ? adapter.getBasePath() : adapter.getFullPath(vaultRelative);
+  }
+
+  /**
+   * The terminal presets for this computer, split into the ones that are installed and the rest.
+   * macOS: looks for the app in the usual Applications folders. Linux: looks for the program on the PATH.
+   */
+  terminalPresets(): { installed: TerminalPreset[]; missing: TerminalPreset[] } {
+    const presets = presetsFor(process.platform);
+    if (this.unavailableReason() !== null) return { installed: [], missing: presets };
+    const { fs, path } = node();
+    const home = homeDir();
+    const appFolders = ["/Applications", "/Applications/Utilities", "/System/Applications/Utilities", path.join(home, "Applications")];
+    const pathFolders = (process.env.PATH ?? "").split(path.delimiter).concat(["/usr/bin", "/usr/local/bin", "/bin"]);
+    const found = (preset: TerminalPreset): boolean => {
+      if (preset.app) return appFolders.some((folder) => fs.existsSync(path.join(folder, `${preset.app}.app`)));
+      if (preset.binary) return pathFolders.some((folder) => folder && fs.existsSync(path.join(folder, preset.binary ?? "")));
+      return false;
+    };
+    const installed = presets.filter(found);
+    return { installed, missing: presets.filter((preset) => !installed.includes(preset)) };
   }
 
   /** The full path of the project folder a vault folder is linked to, or null when it has none. */

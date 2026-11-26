@@ -35,7 +35,7 @@ import {
 } from "./files.ts";
 import { HELP, type HelpBlock, type HelpKey, type HelpTopic } from "./help";
 import { AUDIENCE_LABEL } from "./labels";
-import { defaultTerminal, fillTemplate } from "./launch-core.ts";
+import { defaultTerminal, fillTemplate, matchPreset } from "./launch-core.ts";
 import type AudiencePlugin from "./main";
 
 const CUSTOM_COLOR = "custom";
@@ -671,10 +671,12 @@ export class AudienceSettingTab extends PluginSettingTab {
         ),
       "terminal",
     );
+    const platform = Platform.isMacOS ? "darwin" : "linux";
     const automatic = createDiv({ cls: "audience-example" });
     automatic.appendText("When this is empty, the plugin uses: ");
-    automatic.createEl("code", { text: defaultTerminal(Platform.isMacOS ? "darwin" : "linux") });
+    automatic.createEl("code", { text: defaultTerminal(platform) });
     terminal.settingEl.insertAdjacentElement("afterend", automatic);
+    automatic.insertAdjacentElement("afterend", this.terminalPicker(platform));
 
     const fallback = defaultSettings().worktreePath;
     const sampleProject = settings.projects[0]?.path || "~/Projects/my-app";
@@ -735,6 +737,41 @@ export class AudienceSettingTab extends PluginSettingTab {
   private at<T>(list: T[], index: number, edit: (item: T) => void): void {
     const item = list[index];
     if (item !== undefined) edit(item);
+  }
+
+  /**
+   * One button per terminal app found on this computer. A click fills in the command that opens it,
+   * which counts as a change made in the settings screen, so it is approved like typing it would be.
+   */
+  private terminalPicker(platform: string): HTMLElement {
+    const box = createDiv({ cls: "audience-terminal-picker" });
+    const { installed, missing } = this.plugin.launcher.terminalPresets();
+    if (installed.length === 0 && missing.length === 0) return box;
+
+    const current = matchPreset(this.plugin.settings.terminal, platform);
+    const row = box.createDiv({ cls: "audience-actions" });
+    row.createSpan({ cls: "audience-actions-label", text: installed.length ? "Use this app:" : "No known terminal app found." });
+    for (const preset of installed) {
+      const active = current?.name === preset.name;
+      const button = row.createEl("button", {
+        text: active ? `${preset.name} (in use)` : preset.name,
+        attr: { "aria-pressed": String(active), "aria-label": `Open AI tools in ${preset.name}: ${preset.template}` },
+      });
+      button.toggleClass("mod-cta", active);
+      button.addEventListener("click", () => {
+        if (active) return;
+        // The platform's own default is stored as empty, so it keeps meaning “automatic”.
+        const value = preset.template === defaultTerminal(platform) ? "" : preset.template;
+        void this.plugin.update((s) => (s.terminal = value)).then(() => this.display());
+      });
+    }
+    if (missing.length > 0) {
+      box.createDiv({
+        cls: "audience-example",
+        text: `Also works, once installed: ${missing.map((preset) => preset.name).join(", ")}.`,
+      });
+    }
+    return box;
   }
 
   /**
