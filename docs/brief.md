@@ -22,7 +22,7 @@ and there is no easy way to start an agent in the right place from inside the va
    because agents can write to the vault.
 5. **Optional detectors.** Badges for folders that hold an OKF bundle, scripts, or a database.
 
-## What is built (0.3.0)
+## What is built (0.4.0)
 
 1. **“!” badges** on folders in Obsidian's file list that hold scripts or other files Obsidian leaves out, with a menu to open a file or start an AI. A count in the status bar.
 2. **The Audience tab**: Scripts & files, For me, For AI, Unsorted.
