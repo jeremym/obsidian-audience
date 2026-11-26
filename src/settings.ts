@@ -33,7 +33,7 @@ import {
   type Kind,
   type KindState,
 } from "./files.ts";
-import { HELP, type HelpBlock, type HelpKey, type HelpTopic } from "./help";
+import { HELP, type HelpKey, type HelpTopic } from "./help";
 import { AUDIENCE_LABEL } from "./labels";
 import { defaultTerminal, fillTemplate, matchPreset } from "./launch-core.ts";
 import type AudiencePlugin from "./main";
@@ -800,7 +800,7 @@ function describeKind(kind: Kind, { state, ignored }: KindState): string {
 }
 
 function renderHelp(panel: HTMLElement, topic: HelpTopic): void {
-  for (const block of topic.body as readonly HelpBlock[]) {
+  for (const block of topic.body) {
     if (typeof block === "string") {
       if (block) panel.createEl("p", { text: block });
     } else if ("example" in block) {

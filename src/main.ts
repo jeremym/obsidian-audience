@@ -99,7 +99,7 @@ export default class AudiencePlugin extends Plugin {
     this.statusBar.addClass("audience-status", "mod-clickable");
     this.statusBar.addEventListener("click", () => void this.openView(""));
 
-    this.addCommand({ id: "open", name: "Open the Audience tab", callback: () => void this.openView() });
+    this.addCommand({ id: "open", name: "Open the tab", callback: () => void this.openView() });
     this.addCommand({ id: "rescan", name: "Look again for scripts and hidden files", callback: () => void this.rescan() });
     this.addCommand({ id: "open-config", name: "Open the config note", callback: () => void this.openConfigNote() });
     this.addCommand({ id: "walkthrough", name: "Walk me through my setup", callback: () => void this.walkthrough() });
@@ -174,7 +174,7 @@ export default class AudiencePlugin extends Plugin {
 
   /** The page body of the main window and of every window a pane has been moved into. */
   private windowBodies(): Set<HTMLElement> {
-    const bodies = new Set<HTMLElement>([document.body]);
+    const bodies = new Set<HTMLElement>([activeDocument.body]);
     this.app.workspace.iterateAllLeaves((leaf) => bodies.add(leaf.view.containerEl.ownerDocument.body));
     return bodies;
   }
@@ -186,9 +186,8 @@ export default class AudiencePlugin extends Plugin {
 
   /** Asks the browser what a CSS colour, such as a theme variable, comes out as. */
   private resolveColor(css: string): [number, number, number] {
-    const probe = document.body.createDiv();
-    probe.style.display = "none";
-    probe.style.backgroundColor = css;
+    const probe = activeDocument.body.createDiv({ cls: "audience-probe" });
+    probe.setCssProps({ "background-color": css });
     const resolved = parseRgb(getComputedStyle(probe).backgroundColor);
     probe.remove();
     return resolved ?? [233, 151, 63];

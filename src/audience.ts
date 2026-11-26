@@ -82,8 +82,15 @@ export function resolveAudience(raw: unknown, filePath: string, rules: readonly 
     if (audience) return { audience, source: "property" };
   }
 
-  const invalid = isSet ? { invalid: String(raw) } : {};
+  const invalid = isSet ? { invalid: describeValue(raw) } : {};
   const rule = matchRule(filePath, rules);
   if (rule) return { audience: rule.audience, source: "rule", rule, ...invalid };
   return { audience: null, source: "none", ...invalid };
+}
+
+/** A property value as text, for saying what was not understood. Lists and objects are shown as JSON. */
+function describeValue(raw: unknown): string {
+  if (typeof raw === "string") return raw;
+  if (typeof raw === "number" || typeof raw === "boolean") return String(raw);
+  return JSON.stringify(raw) ?? "";
 }

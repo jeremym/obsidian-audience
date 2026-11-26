@@ -3,7 +3,8 @@
   "name": "Audience",
   "version": "0.3.0",
   "minAppVersion": "1.8.0",
-  "description": "See the scripts and other files Obsidian hides, start an AI in the right folder, and mark notes as written for the human or for the AI.",
-  "author": "Jeremy",
-  "isDesktopOnly": false
+  "description": "See the scripts and other files the app hides, start an AI in the right folder, and mark notes as written for you or for AI.",
+  "author": "Jeremy Mooer",
+  "isDesktopOnly": true,
+  "authorUrl": "https://github.com/jeremym"
 }

@@ -455,3 +455,8 @@
   color: var(--text-muted);
   font-size: var(--font-ui-small);
 }
+
+/* Used for a moment to ask the browser what a colour comes out as. Never seen. */
+.audience-probe {
+  display: none;
+}

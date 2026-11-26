@@ -223,7 +223,7 @@ export function findProject(folder: string, projects: readonly ProjectLink[]): P
  * Checks a path typed for the config note and tidies it.
  * Returns the vault path to use, or a plain message saying what is wrong.
  */
-export function checkConfigPath(input: string, configDir = ".obsidian"): { path: string } | { error: string } {
+export function checkConfigPath(input: string, configDir: string): { path: string } | { error: string } {
   let path = input
     .trim()
     .replace(/\\/g, "/")

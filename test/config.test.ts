@@ -145,15 +145,15 @@ test("a badge colour that is not understood falls back to the default", () => {
 });
 
 test("checkConfigPath tidies a typed path and adds .md", () => {
-  assert.deepEqual(checkConfigPath("  Settings/Audience config "), { path: "Settings/Audience config.md" });
-  assert.deepEqual(checkConfigPath("/Notes//Config.md"), { path: "Notes/Config.md" });
-  assert.deepEqual(checkConfigPath("Config.MD"), { path: "Config.md" });
-  assert.deepEqual(checkConfigPath("A\\B"), { path: "A/B.md" });
+  assert.deepEqual(checkConfigPath("  Settings/Audience config ", ".obsidian"), { path: "Settings/Audience config.md" });
+  assert.deepEqual(checkConfigPath("/Notes//Config.md", ".obsidian"), { path: "Notes/Config.md" });
+  assert.deepEqual(checkConfigPath("Config.MD", ".obsidian"), { path: "Config.md" });
+  assert.deepEqual(checkConfigPath("A\\B", ".obsidian"), { path: "A/B.md" });
 });
 
 test("checkConfigPath refuses paths that cannot hold a note", () => {
   for (const bad of ["", "   ", ".md", "Folder/", ".hidden/Config", "Folder/.config", ".obsidian/x", "What?", "a: b", "Folder / Note", "[x]"]) {
-    assert.ok("error" in checkConfigPath(bad), `expected “${bad}” to be refused`);
+    assert.ok("error" in checkConfigPath(bad, ".obsidian"), `expected “${bad}” to be refused`);
   }
   assert.ok("error" in checkConfigPath("config/Note", "config"));
 });
