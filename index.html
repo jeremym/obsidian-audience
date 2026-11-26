@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en" data-theme="green" data-size="normal" data-scanlines="off">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audience: an Obsidian plugin for working with AI</title>
+  <meta name="description" content="See the scripts and files Obsidian hides, start an AI in the right folder, and mark which notes are for you and which are for AI.">
+  <link rel="stylesheet" href="kit/kit.css">
+  <link rel="stylesheet" href="site.css">
+  <script>
+    // Theme and text size, remembered on this computer. Nothing is sent anywhere.
+    (function () {
+      try {
+        var saved = JSON.parse(localStorage.getItem("audience-site.look") || "{}");
+        if (saved.theme) document.documentElement.dataset.theme = saved.theme;
+        if (saved.size) document.documentElement.dataset.size = saved.size;
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <header class="rail">
+    <div class="rail-inner">
+      <div class="rail-left">
+        <a class="wordmark glow" href="#top">Audience</a>
+        <span class="dim rail-tag">an Obsidian plugin</span>
+      </div>
+      <div class="rail-right">
+        <span class="segmented" role="group" aria-label="Colours">
+          <button type="button" data-theme-choice="green">Green</button>
+          <button type="button" data-theme-choice="amber">Amber</button>
+          <button type="button" data-theme-choice="paper">Paper</button>
+        </span>
+        <span class="segmented" role="group" aria-label="Text size">
+          <button type="button" data-size-choice="normal">A</button>
+          <button type="button" data-size-choice="larger">A+</button>
+          <button type="button" data-size-choice="largest">A++</button>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell" id="top">
+    <section class="hero">
+      <h1 class="disp glow">Your notes, your AI,<br>the right folder.<span class="cursor" aria-hidden="true"></span></h1>
+      <p class="lead">
+        AI tools like Claude Code and Codex leave scripts and notes all over an Obsidian vault.
+        Audience shows you what Obsidian hides, starts an AI in the right place with one click,
+        and keeps track of which notes are for you and which are for the AI.
+      </p>
+      <p class="row">
+        <a class="button primary" href="#install">Install it</a>
+        <a class="button" href="https://github.com/jeremym/obsidian-audience">Source on GitHub</a>
+      </p>
+      <p class="dim small">Free and open source (MIT). Desktop only: macOS and Linux, with Windows new and not yet tested. Works offline, no account, no API keys.</p>
+    </section>
+
+    <section class="zone" id="hidden">
+      <div class="zone-head"><h2>1 · See what Obsidian hides</h2><span class="zone-aside">the “!” badge</span></div>
+      <p>
+        Obsidian only lists the files it can open. Scripts, data files and anything else an AI leaves behind stay invisible.
+        Audience puts a <span class="badge-sample">! 2</span> beside every folder that holds them, with a count.
+        Click the badge for a menu: open a file, look at it, or start an AI right there.
+      </p>
+      <div class="shots two">
+        <figure><img src="screenshots/01-explorer.png" alt="Obsidian's file list with orange “! 2” badges on the Garden Website, bin, Research and papers folders." loading="lazy"><figcaption>Badges on the folders with hidden files.</figcaption></figure>
+        <figure><img src="screenshots/02-badge-menu.png" alt="The menu that opens from a badge: the two scripts in the folder, Show in the Audience tab, four Start an AI choices, the linked project and Show in Finder." loading="lazy"><figcaption>The menu behind a badge.</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="zone" id="launch">
+      <div class="zone-head"><h2>2 · Start an AI in the right place</h2><span class="zone-aside">one click, a new terminal window</span></div>
+      <p>Every folder gets buttons that open a terminal and start your AI tool in one of three places:</p>
+      <ul class="rows">
+        <li><strong>Here:</strong> in the vault folder itself.</li>
+        <li><strong>In the project:</strong> link a vault folder to the real code folder on your disk once, and the AI starts there.</li>
+        <li><strong>In a new worktree:</strong> a separate copy of the project on its own branch, so your main copy stays untouched. Only shown for projects kept in git.</li>
+      </ul>
+      <p>Click “Show in the Audience tab” on a badge and the list narrows to that folder. Everything else waits, greyed out, below. Open or copy the folder’s path, or the project’s, from the same place.</p>
+      <div class="shots two">
+        <figure><img src="screenshots/03-folder-focus.png" alt="The Audience tab narrowed to the Garden Website folder: Open folder and Copy folder path buttons, the linked project with Open project folder and Copy project path, Start an AI buttons, the two scripts, and “2 other folders hidden” with a Show them button." loading="lazy"><figcaption>Narrowed to one folder.</figcaption></figure>
+        <figure><img src="screenshots/06-preview.png" alt="A read-only preview of deploy.sh inside Obsidian, with Start an AI and folder buttons above it." loading="lazy"><figcaption>Scripts open in a read-only preview.</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="zone" id="audience">
+      <div class="zone-head"><h2>3 · Say who each note is for</h2><span class="zone-aside">one property: <code>audience</code></span></div>
+      <p>
+        One property at the top of a note, <code>audience: human</code>, <code>ai</code> or <code>both</code>,
+        sorts it into <strong>For me</strong>, <strong>For AI</strong> or <strong>Unsorted</strong>.
+        Unsorted is the inbox that catches whatever an agent forgot to mark. One click marks a note, or a whole folder at once.
+      </p>
+      <div class="shots two">
+        <figure><img src="screenshots/05-unsorted.png" alt="The Unsorted tab: notes grouped by folder, each with For me, For AI and Both buttons, and Whole folder buttons for each group." loading="lazy"><figcaption>Unsorted: mark a note or a whole folder.</figcaption></figure>
+        <figure><img src="screenshots/04-for-ai.png" alt="The For AI tab, narrowed to Garden Website, listing the agent playbook and session log." loading="lazy"><figcaption>For AI: playbooks, logs and memory.</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="zone" id="terminal">
+      <div class="zone-head"><h2>4 · Your terminal, your tools</h2><span class="zone-aside">no code to write</span></div>
+      <p>
+        Pick the terminal app with one button. Audience finds the ones installed on your computer: Terminal, iTerm2, Ghostty,
+        WezTerm, Kitty, Alacritty and Rio on a Mac, the usual ones on Linux, and PowerShell or Windows Terminal on Windows. The AI buttons run whatever you type, so
+        <code>claude</code>, <code>codex</code> or any other tool works.
+      </p>
+      <div class="shots one">
+        <figure><img src="screenshots/07-terminal-picker.png" alt="Audience settings, Advanced section: the Terminal app box with buttons Terminal (in use) and Ghostty, and a line listing other supported apps." loading="lazy"><figcaption>Settings → Advanced.</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="zone amber-rim" id="safety">
+      <div class="zone-head"><h2>Safe by default</h2><span class="zone-aside"><span class="tag amber">needs you</span></span></div>
+      <p>
+        All settings also live in one ordinary note, written so an AI can read it and explain your setup to you.
+        An AI can edit that note too. So any command, terminal or project link changed in the note
+        <strong>does not run until you approve it inside Obsidian</strong>. Approvals are kept in the plugin’s own data,
+        never in your notes, so an AI cannot approve on your behalf.
+      </p>
+      <ul class="rows">
+        <li>No network calls, no accounts, no API keys, no telemetry.</li>
+        <li>It reads your vault, and the project folders you link. It writes only the <code>audience</code> property and its config note.</li>
+        <li>To start a terminal it writes a small script to your computer’s temporary folder, which deletes itself when it runs.</li>
+      </ul>
+    </section>
+
+    <section class="zone" id="install">
+      <div class="zone-head"><h2>Install it</h2></div>
+      <div class="group" role="group" aria-label="From Obsidian">
+        <div class="group-head"><span class="group-n">1</span><h3>From Obsidian</h3><span class="group-aside"><span class="tag">once listed</span></span></div>
+        <p class="group-why">Settings → Community plugins → Browse → search for “Audience” → Install → Enable.</p>
+      </div>
+      <div class="group" role="group" aria-label="By hand">
+        <div class="group-head"><span class="group-n">2</span><h3>By hand</h3></div>
+        <p class="group-why">
+          Download <code>main.js</code>, <code>manifest.json</code> and <code>styles.css</code> from the
+          <a href="https://github.com/jeremym/obsidian-audience/releases/latest">latest release</a>,
+          put them in <code>&lt;your vault&gt;/.obsidian/plugins/audience/</code>, then switch it on under Community plugins.
+        </p>
+      </div>
+      <p>The full rules for the <code>audience</code> property are in <a href="https://github.com/jeremym/obsidian-audience/blob/main/docs/standard.md">the standard</a>. Any tool can use it.</p>
+    </section>
+  </main>
+
+  <footer class="shell footer dim">
+    <p>Audience is made by Jeremy Mooer. MIT licence. Not made by or affiliated with Obsidian.</p>
+  </footer>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      function save() {
+        try { localStorage.setItem("audience-site.look", JSON.stringify({ theme: root.dataset.theme, size: root.dataset.size })); } catch (e) {}
+      }
+      function mark() {
+        document.querySelectorAll("[data-theme-choice]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.themeChoice === root.dataset.theme)); });
+        document.querySelectorAll("[data-size-choice]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.sizeChoice === root.dataset.size)); });
+      }
+      document.addEventListener("click", function (event) {
+        var b = event.target.closest("[data-theme-choice], [data-size-choice]");
+        if (!b) return;
+        if (b.dataset.themeChoice) root.dataset.theme = b.dataset.themeChoice;
+        if (b.dataset.sizeChoice) root.dataset.size = b.dataset.sizeChoice;
+        mark(); save();
+      });
+      mark();
+    })();
+  </script>
+</body>
+</html>
