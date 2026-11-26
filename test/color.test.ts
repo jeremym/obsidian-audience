@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DARK_TEXT, LIGHT_TEXT, badgeBackground, parseBadgeColor, parseRgb, readableOn, toHex } from "../src/color.ts";
+import { DARK_TEXT, LIGHT_TEXT, badgeBackground, cssVariableName, parseBadgeColor, parseRgb, readableOn, toHex } from "../src/color.ts";
 
 test("parseBadgeColor accepts preset names and hex colours", () => {
   assert.equal(parseBadgeColor("Subtle"), "subtle");
@@ -33,4 +33,11 @@ test("readableOn picks dark text on light colours and white text on dark ones", 
   assert.equal(readableOn([255, 255, 255]), DARK_TEXT);
   assert.equal(readableOn([120, 82, 238]), LIGHT_TEXT);
   assert.equal(readableOn([20, 20, 20]), LIGHT_TEXT);
+});
+
+test("cssVariableName finds a single theme variable, and nothing else", () => {
+  assert.equal(cssVariableName("var(--color-orange)"), "--color-orange");
+  assert.equal(cssVariableName(" var( --interactive-accent ) "), "--interactive-accent");
+  assert.equal(cssVariableName("#e9973f"), null);
+  assert.equal(cssVariableName("var(--a, red)"), null);
 });

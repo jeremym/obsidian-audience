@@ -8,7 +8,7 @@ An Obsidian plugin for vaults that AI tools work in. It does three things:
 
 Website with screenshots: https://jeremym.github.io/obsidian-audience/
 
-![The Audience tab narrowed to one folder](site/screenshots/03-folder-focus.png)
+![The Audience tab narrowed to one folder](https://jeremym.github.io/obsidian-audience/screenshots/03-folder-focus.png)
 
 ## Install
 
@@ -49,7 +49,7 @@ pnpm test    # Node's built-in test runner
 
 Files with no Obsidian imports hold the logic and have tests in `test/`. See [AGENTS.md](AGENTS.md) for the layout and conventions.
 
-The website is in `site/`, styled with the Overtone Foundry app kit (see `site/kit/README.md`).
+The website is on the `site` branch, so this branch holds only the plugin.
 
 ## License
 

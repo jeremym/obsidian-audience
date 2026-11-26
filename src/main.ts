@@ -1,6 +1,6 @@
 import { Menu, Notice, Plugin, TFile, TFolder, debounce, normalizePath, type MenuItem, type TAbstractFile } from "obsidian";
 import { AUDIENCES, resolveAudience, type Audience, type FolderRule, type Resolution } from "./audience.ts";
-import { badgeBackground, parseRgb, readableOn, toHex } from "./color.ts";
+import { badgeBackground, cssVariableName, parseRgb, readableOn, toHex } from "./color.ts";
 import {
   DEFAULT_CONFIG_PATH,
   allSignatures,
@@ -186,11 +186,19 @@ export default class AudiencePlugin extends Plugin {
 
   /** Asks the browser what a CSS colour, such as a theme variable, comes out as. */
   private resolveColor(css: string): [number, number, number] {
-    const probe = activeDocument.body.createDiv({ cls: "audience-probe" });
-    probe.setCssProps({ "background-color": css });
-    const resolved = parseRgb(getComputedStyle(probe).backgroundColor);
-    probe.remove();
-    return resolved ?? [233, 151, 63];
+    const fallback: [number, number, number] = [233, 151, 63];
+    // A theme variable is looked up on the page; the value is then turned into plain red, green and blue by a canvas,
+    // which understands every colour format (hex, rgb, hsl). Nothing is added to the page.
+    const name = cssVariableName(css);
+    const value = name ? getComputedStyle(activeDocument.body).getPropertyValue(name).trim() : css;
+    const context = activeDocument.createElement("canvas").getContext("2d");
+    if (!value || !context) return fallback;
+    const sentinel = "#010203";
+    context.fillStyle = sentinel;
+    context.fillStyle = value;
+    const result = String(context.fillStyle);
+    if (result === sentinel && value.toLowerCase() !== sentinel) return fallback;
+    return parseRgb(result) ?? fallback;
   }
 
   // --- Audience -------------------------------------------------------------

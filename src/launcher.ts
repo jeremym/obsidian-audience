@@ -1,3 +1,8 @@
+import { spawn } from "child_process";
+import * as electron from "electron";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
 import { FileSystemAdapter, Notice, Platform } from "obsidian";
 import {
   WHERE_LABEL,
@@ -37,24 +42,13 @@ export interface LaunchContext {
   prompt?: string;
 }
 
-// Node is only present in the desktop app, so these are loaded when first needed, never at start-up.
-function node(): {
-  fs: typeof import("node:fs");
-  os: typeof import("node:os");
-  path: typeof import("node:path");
-  spawn: typeof import("node:child_process").spawn;
-} {
-  return {
-    fs: require("fs") as typeof import("node:fs"),
-    os: require("os") as typeof import("node:os"),
-    path: require("path") as typeof import("node:path"),
-    spawn: (require("child_process") as typeof import("node:child_process")).spawn,
-  };
+// Node and Electron come from Obsidian's desktop app. The plugin is desktop only (see manifest.json).
+function node(): { fs: typeof fs; os: typeof os; path: typeof path; spawn: typeof spawn } {
+  return { fs, os, path, spawn };
 }
 
-/** The user's home folder. Loads only Node's "os" module, so it is safe wherever a path is shown. */
 function homeDir(): string {
-  return (require("os") as typeof import("node:os")).homedir();
+  return os.homedir();
 }
 
 /** Starts commands in a terminal window, and manages which project folder each vault folder is linked to. */
@@ -122,7 +116,6 @@ export class Launcher {
   canMakeWorktree(folder: string): boolean {
     const project = this.projectPath(folder);
     if (project === null) return true;
-    const fs = require("fs") as typeof import("node:fs");
     return isGitFolder(project, fs.existsSync);
   }
 
@@ -315,8 +308,7 @@ export class Launcher {
       new Notice("Opening a folder only works in the desktop app.");
       return;
     }
-    const { shell } = require("electron") as { shell: { openPath: (path: string) => Promise<string> } };
-    const failure = await shell.openPath(fullPath);
+    const failure = await electron.shell.openPath(fullPath);
     if (failure) new Notice(`Could not open ${abbreviateHome(fullPath, homeDir())}: ${failure}`);
   }
 
@@ -344,16 +336,8 @@ export function fileManagerLabel(): string {
   return Platform.isWin ? "Show in Explorer" : "Show in file manager";
 }
 
-interface OpenDialogResult {
-  canceled: boolean;
-  filePaths: string[];
-}
-
 async function pickFolder(startAt: string): Promise<string | null> {
   try {
-    const electron = require("electron") as {
-      remote?: { dialog: { showOpenDialog: (options: object) => Promise<OpenDialogResult> } };
-    };
     const result = await electron.remote?.dialog.showOpenDialog({
       defaultPath: startAt,
       properties: ["openDirectory", "createDirectory"],

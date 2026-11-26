@@ -47,6 +47,11 @@ export function badgeBackground(color: string): string {
 
 export type Rgb = [number, number, number];
 
+/** "var(--color-orange)" -> "--color-orange". Null when the value is not a single CSS variable. */
+export function cssVariableName(css: string): string | null {
+  return /^var\(\s*(--[\w-]+)\s*\)$/.exec(css.trim())?.[1] ?? null;
+}
+
 /** Reads "#rrggbb", "rgb(1, 2, 3)" or "rgba(1 2 3 / 0.5)". Null for anything else. */
 export function parseRgb(css: string): Rgb | null {
   const value = css.trim().toLowerCase();
