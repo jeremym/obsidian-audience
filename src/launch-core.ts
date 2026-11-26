@@ -5,10 +5,31 @@ export function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
-/** Replaces {{name}} placeholders. Unknown names become an empty value. */
-export function fillTemplate(template: string, values: Record<string, string>, quote: boolean): string {
+/** Wraps a value so PowerShell treats it as one literal word. Inside single quotes only ' needs doubling. */
+export function powershellQuote(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
+/**
+ * Wraps a path for a Windows command line, which cmd.exe reads first. Windows paths cannot contain a double quote,
+ * so plain double quotes are enough.
+ */
+export function windowsPathQuote(value: string): string {
+  return `"${value.replace(/"/g, "")}"`;
+}
+
+/**
+ * Replaces {{name}} placeholders. Unknown names become an empty value.
+ * `quote` is true for POSIX shell quoting, or a function for another shell.
+ */
+export function fillTemplate(
+  template: string,
+  values: Record<string, string>,
+  quote: boolean | ((value: string) => string),
+): string {
   return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_match, name: string) => {
     const value = values[name] ?? "";
+    if (typeof quote === "function") return quote(value);
     return quote ? shellQuote(value) : value;
   });
 }
@@ -86,13 +107,44 @@ export function buildScript(plan: LaunchPlan): string {
 }
 
 /**
+ * The PowerShell script a terminal window runs on Windows. Same steps as the POSIX one: it deletes itself,
+ * moves to the right folder (making the worktree first if asked), and runs the command. The window stays open
+ * because PowerShell is started with -NoExit. Written with a byte order mark so Windows PowerShell 5.1 reads it
+ * as UTF-8. Not yet tested on a Windows machine.
+ */
+export function buildWindowsScript(plan: LaunchPlan): string {
+  const q = powershellQuote;
+  const lines = [
+    "# Written by the Audience plugin for Obsidian. Safe to delete.",
+    "Remove-Item -LiteralPath $PSCommandPath -ErrorAction SilentlyContinue",
+  ];
+  const go = (folder: string, message: string): string =>
+    `try { Set-Location -LiteralPath ${q(folder)} -ErrorAction Stop } catch { Write-Host ${q(message)}; return }`;
+
+  if (plan.worktree) {
+    const { project, path, branch } = plan.worktree;
+    lines.push(
+      go(project, "Audience: could not open the project folder."),
+      `git worktree add -b ${q(branch)} ${q(path)}`,
+      `if ($LASTEXITCODE -ne 0) { Write-Host ''; Write-Host 'Audience: could not create the worktree.'; return }`,
+      go(path, "Audience: could not open the new worktree."),
+    );
+  } else {
+    lines.push(go(plan.cwd, "Audience: could not open the folder."));
+  }
+  lines.push(`Write-Host ${q(`Audience: ${plan.title}`)}`, 'Write-Host "Folder: $((Get-Location).Path)"', "Write-Host ''", plan.run, "");
+  return `\uFEFF${lines.join("\r\n")}`;
+}
+
+/**
  * True when a folder, or a folder above it, holds a ".git" entry, so git can make a worktree from it.
  * ".git" is a folder in a normal repository and a file inside a worktree; both count.
  * Many project folders are not kept in git, and that is fine: worktree buttons are hidden for them.
  * Takes the file check as a parameter so it can be tested without a disk.
  */
 export function isGitFolder(folder: string, exists: (path: string) => boolean): boolean {
-  let current = folder.replace(/\/+$/, "") || "/";
+  // Windows paths use backslashes; walk them with forward slashes, which Windows also accepts.
+  let current = folder.replace(/\\/g, "/").replace(/\/+$/, "") || "/";
   for (;;) {
     if (exists(current === "/" ? "/.git" : `${current}/.git`)) return true;
     if (current === "/" || current === "") return false;
@@ -101,16 +153,19 @@ export function isGitFolder(folder: string, exists: (path: string) => boolean): 
   }
 }
 
+/** Windows' default: a plain PowerShell window, which every Windows 10 and 11 computer has. */
+const WINDOWS_POWERSHELL = 'start "Audience" powershell.exe -NoLogo -NoExit -ExecutionPolicy Bypass -File {{script}}';
+
 /** One terminal app the settings screen can fill in with a single click. */
 export interface TerminalPreset {
   name: string;
-  /** "darwin" is macOS. */
-  platform: "darwin" | "linux";
+  /** "darwin" is macOS, "win32" is Windows. */
+  platform: "darwin" | "linux" | "win32";
   /** The command that opens a new window running the script. {{script}} is the script's path. */
   template: string;
   /** macOS: the app's name in Applications, without ".app". */
   app?: string;
-  /** Linux: the program's name, looked for on the PATH. */
+  /** Linux and Windows: the program's name, looked for on the PATH. */
   binary?: string;
 }
 
@@ -140,11 +195,32 @@ export const TERMINAL_PRESETS: readonly TerminalPreset[] = [
   { name: "Alacritty", platform: "linux", binary: "alacritty", template: "alacritty -e {{script}}" },
   { name: "foot", platform: "linux", binary: "foot", template: "foot {{script}}" },
   { name: "xterm", platform: "linux", binary: "xterm", template: "xterm -e {{script}}" },
+
+  // Windows: the script is PowerShell. Not yet tested on a Windows machine.
+  { name: "PowerShell window", platform: "win32", binary: "powershell.exe", template: WINDOWS_POWERSHELL },
+  {
+    name: "Windows Terminal",
+    platform: "win32",
+    binary: "wt.exe",
+    template: "wt.exe -w new powershell.exe -NoLogo -NoExit -ExecutionPolicy Bypass -File {{script}}",
+  },
+  {
+    name: "PowerShell 7",
+    platform: "win32",
+    binary: "pwsh.exe",
+    template: 'start "Audience" pwsh.exe -NoLogo -NoExit -ExecutionPolicy Bypass -File {{script}}',
+  },
+  {
+    name: "Windows Terminal with PowerShell 7",
+    platform: "win32",
+    binary: "wt.exe",
+    template: "wt.exe -w new pwsh.exe -NoLogo -NoExit -ExecutionPolicy Bypass -File {{script}}",
+  },
 ];
 
 /** The presets for one platform, in the order they are offered. */
 export function presetsFor(platform: string): TerminalPreset[] {
-  const wanted = platform === "darwin" ? "darwin" : "linux";
+  const wanted = platform === "darwin" || platform === "win32" ? platform : "linux";
   return TERMINAL_PRESETS.filter((preset) => preset.platform === wanted);
 }
 
@@ -156,5 +232,6 @@ export function matchPreset(setting: string, platform: string): TerminalPreset |
 
 export function defaultTerminal(platform: string): string {
   if (platform === "darwin") return "open -a Terminal {{script}}";
+  if (platform === "win32") return WINDOWS_POWERSHELL;
   return "x-terminal-emulator -e {{script}}";
 }

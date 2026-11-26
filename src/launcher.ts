@@ -12,14 +12,17 @@ import { ancestorsOf } from "./files.ts";
 import {
   abbreviateHome,
   buildScript,
+  buildWindowsScript,
   defaultBranch,
   defaultTerminal,
   expandHome,
   fillTemplate,
   isGitFolder,
   isValidBranch,
+  powershellQuote,
   kebab,
   presetsFor,
+  windowsPathQuote,
   type LaunchPlan,
   type TerminalPreset,
 } from "./launch-core.ts";
@@ -62,7 +65,6 @@ export class Launcher {
   unavailableReason(): string | null {
     // isMobile as well, so Obsidian's mobile emulation on a computer behaves like a phone.
     if (!Platform.isDesktopApp || Platform.isMobile) return "Starting an AI only works in the desktop app.";
-    if (Platform.isWin) return "Starting an AI is not supported on Windows yet.";
     if (!(this.plugin.app.vault.adapter instanceof FileSystemAdapter)) return "This vault is not stored on disk.";
     return null;
   }
@@ -81,7 +83,8 @@ export class Launcher {
 
   /**
    * The terminal presets for this computer, split into the ones that are installed and the rest.
-   * macOS: looks for the app in the usual Applications folders. Linux: looks for the program on the PATH.
+   * macOS: looks for the app in the usual Applications folders. Linux and Windows: looks for the program on the PATH
+   * (on Windows also where Windows Terminal and PowerShell 7 are usually installed).
    */
   terminalPresets(): { installed: TerminalPreset[]; missing: TerminalPreset[] } {
     const presets = presetsFor(process.platform);
@@ -89,7 +92,14 @@ export class Launcher {
     const { fs, path } = node();
     const home = homeDir();
     const appFolders = ["/Applications", "/Applications/Utilities", "/System/Applications/Utilities", path.join(home, "Applications")];
-    const pathFolders = (process.env.PATH ?? "").split(path.delimiter).concat(["/usr/bin", "/usr/local/bin", "/bin"]);
+    const extra = Platform.isWin
+      ? [
+          path.join(process.env.LOCALAPPDATA ?? "", "Microsoft", "WindowsApps"),
+          path.join(process.env.ProgramFiles ?? "C:\\Program Files", "PowerShell", "7"),
+          path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0"),
+        ]
+      : ["/usr/bin", "/usr/local/bin", "/bin"];
+    const pathFolders = (process.env.PATH ?? "").split(path.delimiter).concat(extra);
     const found = (preset: TerminalPreset): boolean => {
       if (preset.app) return appFolders.some((folder) => fs.existsSync(path.join(folder, `${preset.app}.app`)));
       if (preset.binary) return pathFolders.some((folder) => folder && fs.existsSync(path.join(folder, preset.binary ?? "")));
@@ -153,7 +163,8 @@ export class Launcher {
         file: context.file ? path.join(vault, context.file) : "",
         prompt: context.prompt ?? "",
       },
-      true,
+      // On Windows the command runs in PowerShell, which quotes differently.
+      Platform.isWin ? powershellQuote : true,
     );
     const terminal = settings.terminal || defaultTerminal(process.platform);
 
@@ -212,13 +223,12 @@ export class Launcher {
     }
 
     try {
-      const scriptPath = path.join(os.tmpdir(), `audience-${Date.now()}.command`);
-      fs.writeFileSync(scriptPath, buildScript(plan), { mode: 0o700 });
-      const child = spawn(fillTemplate(terminal, { script: scriptPath }, true), {
-        shell: true,
-        detached: true,
-        stdio: "ignore",
-      });
+      const windows = Platform.isWin;
+      const scriptPath = path.join(os.tmpdir(), `audience-${Date.now()}.${windows ? "ps1" : "command"}`);
+      fs.writeFileSync(scriptPath, windows ? buildWindowsScript(plan) : buildScript(plan), { mode: 0o700 });
+      // On Windows, cmd.exe reads the terminal line, so the script path gets double quotes there.
+      const line = fillTemplate(terminal, { script: scriptPath }, windows ? windowsPathQuote : true);
+      const child = spawn(line, { shell: true, detached: true, stdio: "ignore", windowsHide: true });
       child.on("error", (error) => {
         console.error("Audience: could not open a terminal", error);
         new Notice("Audience could not open a terminal. Check “Terminal” in Settings → Audience.");

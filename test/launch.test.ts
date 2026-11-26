@@ -7,12 +7,15 @@ import { test } from "node:test";
 import {
   abbreviateHome,
   buildScript,
+  buildWindowsScript,
   defaultBranch,
   expandHome,
   fillTemplate,
   isGitFolder,
   matchPreset,
   presetsFor,
+  powershellQuote,
+  windowsPathQuote,
   TERMINAL_PRESETS,
   isValidBranch,
   kebab,
@@ -147,4 +150,44 @@ test("the default terminal is one of the presets, so an empty setting shows as p
   assert.equal(matchPreset("", "linux")?.name, "Default terminal");
   assert.equal(matchPreset("open -a Ghostty {{script}}", "darwin")?.name, "Ghostty");
   assert.equal(matchPreset("my-own-terminal {{script}}", "darwin"), null);
+});
+
+test("powershellQuote doubles single quotes and leaves everything else literal", () => {
+  assert.equal(powershellQuote("it's $HOME `x`"), "'it''s $HOME `x`'");
+  assert.equal(windowsPathQuote("C:\\Users\\First Last\\a.ps1"), '"C:\\Users\\First Last\\a.ps1"');
+});
+
+test("the Windows script deletes itself, moves to the folder and runs the command", () => {
+  const script = buildWindowsScript({ cwd: "C:\\Users\\me\\it's here", run: "claude", title: "Claude here" });
+  assert.ok(script.startsWith("\uFEFF"), "starts with a byte order mark so PowerShell 5.1 reads UTF-8");
+  const lines = script.slice(1).split("\r\n");
+  assert.match(lines[1] ?? "", /^Remove-Item -LiteralPath \$PSCommandPath/);
+  assert.ok(lines.some((line) => line.includes("Set-Location -LiteralPath 'C:\\Users\\me\\it''s here'")));
+  assert.equal(lines.at(-2), "claude");
+});
+
+test("the Windows script makes the worktree before moving into it, and stops if git fails", () => {
+  const script = buildWindowsScript({
+    cwd: "C:\\code\\app",
+    run: "claude",
+    title: "Test",
+    worktree: { project: "C:\\code\\app", path: "C:\\code\\app.worktrees/ai/x", branch: "ai/x" },
+  });
+  const add = script.indexOf("git worktree add -b 'ai/x' 'C:\\code\\app.worktrees/ai/x'");
+  const check = script.indexOf("if ($LASTEXITCODE -ne 0)");
+  const enter = script.indexOf("Set-Location -LiteralPath 'C:\\code\\app.worktrees/ai/x'");
+  assert.ok(add > 0 && check > add && enter > check);
+});
+
+test("Windows presets run the script with PowerShell and keep the window open", () => {
+  const presets = presetsFor("win32");
+  assert.ok(presets.length >= 2);
+  for (const preset of presets) assert.match(preset.template, /-NoExit .*-File \{\{script\}\}/);
+  assert.equal(matchPreset("", "win32")?.name, "PowerShell window");
+});
+
+test("isGitFolder understands Windows paths", () => {
+  const has = (...paths: string[]) => (path: string) => paths.includes(path);
+  assert.equal(isGitFolder("C:\\code\\app\\src", has("C:/code/app/.git")), true);
+  assert.equal(isGitFolder("C:\\notes\\job", has("C:/code/app/.git")), false);
 });

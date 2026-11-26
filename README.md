@@ -15,13 +15,13 @@ Website with screenshots: https://jeremym.github.io/obsidian-audience/
 - **From Obsidian** (once it is listed): Settings → Community plugins → Browse → search “Audience” → Install → Enable.
 - **By hand:** download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/jeremym/obsidian-audience/releases/latest) into `<vault>/.obsidian/plugins/audience/`, then enable it under Community plugins.
 
-Desktop only. Starting an AI works on macOS and Linux; Windows is not supported yet.
+Desktop only. Starting an AI works on macOS and Linux. Windows support is new and **not yet tested** on a Windows computer: it opens a PowerShell window or Windows Terminal. Reports welcome.
 
 ## How it works
 
 - **Badges.** A scan of the vault on disk finds files Obsidian does not list. Kinds of file (scripts, data, databases, documents, archives, media) can be switched off. One list, “Names to ignore”, decides what is not flagged.
 - **The Audience tab.** Four lists: Scripts & files, For me, For AI, Unsorted. From a badge, the tab narrows to that folder, with the rest greyed out below. Every folder has Open folder and Copy folder path buttons, and linked projects have Open project folder and Copy project path.
-- **Starting an AI.** Buttons are yours to define: a name, the command, and where it runs. Worktree buttons only appear for projects kept in git. The terminal app is picked with one click from the ones installed (Terminal, iTerm2, Ghostty, WezTerm, Kitty, Alacritty, Rio on macOS; the common ones on Linux).
+- **Starting an AI.** Buttons are yours to define: a name, the command, and where it runs. Worktree buttons only appear for projects kept in git. The terminal app is picked with one click from the ones installed (Terminal, iTerm2, Ghostty, WezTerm, Kitty, Alacritty, Rio on macOS; the common ones on Linux; PowerShell and Windows Terminal on Windows).
 - **Config as a note.** Every setting is also written to one ordinary note, in plain words, so an AI can read it and explain your setup to you.
 - **The `audience` property.** The rules are in [docs/standard.md](docs/standard.md). Any tool can use it; nothing ties it to this plugin.
 

@@ -39,7 +39,6 @@ and there is no easy way to start an agent in the right place from inside the va
 
 ## Not built yet
 
-- Windows support for launchers.
 - A terminal inside Obsidian (other plugins do this).
 - Editing a script inside Obsidian (the preview is read-only by design).
 
@@ -48,7 +47,7 @@ and there is no easy way to start an agent in the right place from inside the va
 - Property name is `audience`, not `for`.
 - Project folder mapping will live in the config note, not scattered across folders.
 - The first launcher version opens the normal terminal app, not a terminal inside Obsidian.
-- Desktop and mobile for the core. Launchers are desktop only (macOS tested, Linux untested, Windows not supported).
+- Desktop and mobile for the core. Launchers are desktop only (macOS tested; Linux and Windows written but untested). Windows runs a PowerShell script in a PowerShell window or Windows Terminal.
 - The “!” badge is the main way in. It is added to Obsidian's file list directly because Obsidian has no official way to do it, so it may need fixing after an Obsidian update. The tab does not depend on it.
 - One list, `ignore`, decides what is not flagged. A kind of file (scripts, data, databases, documents, archives, media) is switched off by putting all of its extensions in that list, which is what the switches in the settings screen do. Media is off by default. Any other file Obsidian cannot show is flagged unless its name is ignored. This replaced a separate `alsoFlag` setting in 0.2, where the scripts switch did nothing.
 - Approvals live in the plugin's own data file, never in the vault's notes.

@@ -243,6 +243,8 @@ export const HELP = {
         "click fills in the right command. The one in use is highlighted.",
       { example: "open -a iTerm {{script}}" },
       "Warp and Hyper are not offered, because they cannot be told to run a file from outside the app.",
+      "On Windows the file is a PowerShell script, and the choices are a PowerShell window or Windows Terminal. " +
+        "Windows support is new and has not been tested on a Windows computer yet.",
     ],
   },
   worktreePath: {

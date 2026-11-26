@@ -671,7 +671,7 @@ export class AudienceSettingTab extends PluginSettingTab {
         ),
       "terminal",
     );
-    const platform = Platform.isMacOS ? "darwin" : "linux";
+    const platform = Platform.isMacOS ? "darwin" : Platform.isWin ? "win32" : "linux";
     const automatic = createDiv({ cls: "audience-example" });
     automatic.appendText("When this is empty, the plugin uses: ");
     automatic.createEl("code", { text: defaultTerminal(platform) });
